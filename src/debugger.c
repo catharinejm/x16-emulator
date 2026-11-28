@@ -297,6 +297,10 @@ static void DEBUGHandleKeyEvent(SDL_Keycode key, int isShift) {
 			opcode = debug_read6502(regs.pc, regs.k, currentPCX16Bank); // What opcode is it ?
 			if (opcode == 0x20 || opcode == 0xFC || opcode == 0x22) {   // Is it JSR or JSL ?
 				stepBreakPoint.pc = regs.pc + 3 + (opcode == 0x22);  // Then break 3 / 4 on.
+				if (opcode != 0x22 && debug_read6502(regs.pc + 1, regs.k, currentPCX16Bank) == 0x6e && debug_read6502(regs.pc + 2, regs.k, currentPCX16Bank) == 0xff) {
+					// jsrfar
+					stepBreakPoint.pc+=3;
+				}
 				stepBreakPoint.bank = regs.k;
 				stepBreakPoint.x16Bank = getCurrentBank(regs.pc, regs.k);
 				currentMode = DMODE_RUN;                // And run.
