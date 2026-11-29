@@ -29,6 +29,7 @@ typedef struct {
 	bool timer_running[2];
 	bool pb7_output;
 	uint8_t cacb;
+	unsigned reads_since_step;
 } via_t;
 
 static via_t via[2];
@@ -47,6 +48,7 @@ via_init(via_t *via)
 	via->timer1_m1 = false;
 	via->pb7_output = true;
 	via->cacb = 0;
+	via->reads_since_step = 0;
 }
 
 static void
@@ -72,6 +74,7 @@ via_read(via_t *via, uint8_t reg, bool debug)
 {
 	uint8_t ifr;
 	bool    irq;
+	unsigned adjust_for_16bit_read = debug ? 0 : via->reads_since_step++;
 	switch (reg) {
 		case 0: // IRB
 			if (!debug) via_clear_prb_irqs(via);
@@ -82,14 +85,14 @@ via_read(via_t *via, uint8_t reg, bool debug)
 			return via->registers[1];
 		case 4: // T1L
 			if (!debug) via->registers[13] &= ~0x40;
-			return (uint8_t)(via->timer_count[0] & 0xff);
+			return (uint8_t)((via->timer_count[0] - adjust_for_16bit_read) & 0xff);
 		case 5: // T1H
-			return (uint8_t)(via->timer_count[0] >> 8);
+			return (uint8_t)((via->timer_count[0] - adjust_for_16bit_read) >> 8);
 		case 8: // T2L
 			if (!debug) via->registers[13] &= ~0x20;
-			return (uint8_t)(via->timer_count[1] & 0xff);
+			return (uint8_t)((via->timer_count[1] - adjust_for_16bit_read) & 0xff);
 		case 9: // T2H
-			return (uint8_t)(via->timer_count[1] >> 8);
+			return (uint8_t)((via->timer_count[1] - adjust_for_16bit_read) >> 8);
 		case 10: // SR
 			if (!debug) via->registers[13] &= ~0x04;
 			return via->registers[10];
@@ -157,6 +160,7 @@ via_write(via_t *via, uint8_t reg, uint8_t value)
 static void
 via_step(via_t *via, unsigned clocks)
 {
+	via->reads_since_step = 0;
 	// TODO there's currently no timestamp mechanism to mark exact transition
 	// times, since there's currently no peripherals that require those
 	uint8_t acr = via->registers[11];
