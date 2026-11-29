@@ -354,7 +354,7 @@ user_port_set_error(char const *err)
 {
 	static char last_error_buf[256];
 	if (err) {
-		strncpy(last_error_buf, err, sizeof(last_error_buf));
+		strncpy(last_error_buf, err, sizeof(last_error_buf)-1);
 		user_port_last_error = last_error_buf;
 	} else {
 		user_port_last_error = "OK";
