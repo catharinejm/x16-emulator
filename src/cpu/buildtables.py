@@ -164,6 +164,7 @@ def convertMnemonic(opInfo):
         "abslx": "$%06x,x",
         "aindl": "[$%04x]",
         "ainx": "($%04x,x)",
+        "ainxjsr": "($%04x,x)",
         "indy": "($%02x),y",
         "indly": "[$%02x],y",
         "indx": "($%02x,x)",

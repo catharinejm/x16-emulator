@@ -103,6 +103,7 @@ uint16_t opcode_addr, oldpc, reladdr, value;
 uint32_t ea;
 uint32_t result;
 uint8_t opcode, oldstatus;
+uint8_t opticks;
 
 bool warn_rockwell = true;
 
@@ -226,6 +227,7 @@ void exec6502(uint32_t tickcount) {
     clockgoal6502 += tickcount;
 
     while (clockticks6502 < clockgoal6502) {
+        opticks = 1;
         opcode = read6502(regs.pc++, regs.k);
 
         if (regs.e) {
@@ -264,6 +266,7 @@ void step6502() {
 
     opcode_addr = regs.pc;
 
+    opticks = 1;
     opcode = read6502(regs.pc++, regs.k);
 
     if (regs.e) {

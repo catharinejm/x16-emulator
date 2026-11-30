@@ -96,6 +96,7 @@ static void abso() { //absolute
 }
 
 static void absl() { // absolute long
+    if (opcode == 0x22) return; // JSL interleaves reads with pushes, handled in jsl()
     ea = (uint32_t) read6502(regs.pc, regs.k) | ((uint32_t)read6502(regs.pc+1, regs.k) << 8) | ((uint32_t)read6502(regs.pc+2, regs.k) << 16);
     regs.pc += 3;
 }

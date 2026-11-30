@@ -109,6 +109,7 @@ static void asl() {
     if (addrtable[opcode] != acc) penaltym = 2;
     value = getvalue(memory_16bit());
     result = value << 1;
+    if (addrtable[opcode] != acc) opticks++; // 1 cycle for modify
 
     carrycalc(result, memory_16bit());
     zerocalc(result, memory_16bit());
@@ -272,6 +273,7 @@ static void dec() {
     if (addrtable[opcode] != acc) penaltym = 2;
     value = getvalue(memory_16bit());
     result = value - 1;
+    if (addrtable[opcode] != acc) opticks++;
 
     zerocalc(result, memory_16bit());
     signcalc(result, memory_16bit());
@@ -319,6 +321,7 @@ static void inc() {
     if (addrtable[opcode] != acc) penaltym = 2;
     value = getvalue(memory_16bit());
     result = value + 1;
+    if (addrtable[opcode] != acc) opticks++;
 
     zerocalc(result, memory_16bit());
     signcalc(result, memory_16bit());
@@ -359,16 +362,40 @@ static void jmp() {
     regs.pc = ea;
 }
 
+static void jsr_ainx();
 static void jsr() {
+    if (opcode == 0xFC) {
+        jsr_ainx();
+        return;
+    }
+    opticks++; // 1 cycle IO between read addr and push
     push16(regs.pc - 1);
     regs.pc = ea;
 }
 
+static void jsr_ainx() {
+    // jsr (addr, X) pushes to the stack in between addr reads
+    uint16_t ealo = read6502(regs.pc++, regs.k);
+    push16(regs.pc); // not pc-1, pc is still pointing to the last byte of the address
+    uint16_t eahelp = (((uint16_t)read6502(regs.pc++, regs.k)) << 8) | (ealo & 0x00FF);
+    opticks++; // 1 cycle for adding .X
+    eahelp = (eahelp + regs.x) & 0xFFFF;
+    // Does ea even matter in this instruction?
+    ea = read6502(eahelp, regs.k);
+    ea |= ((uint32_t)read6502(eahelp+1, regs.k) << 8);
+    regs.pc = ea;
+}
+
 static void jsl() {
+    uint16_t addr = read6502(regs.pc++, regs.k);
+    eahelp |= ((uint16_t)read6502(regs.pc++, regs.k)) << 8;
     push8(regs.k);
+    opticks++; // 1 cycle IO
+    uint8_t k = read6502(regs.pc++, regs.k);
     push16(regs.pc - 1);
-    regs.pc = ea & 0xFFFF;
-    regs.k = ea >> 16;
+    ea = (((uint32_t)k) << 16) | (uint32_t)addr;
+    regs.pc = addr;
+    regs.k = k;
 }
 
 static void lda() {
@@ -422,6 +449,7 @@ static void lsr() {
     if (addrtable[opcode] != acc) penaltym = 2;
     value = getvalue(memory_16bit());
     result = value >> 1;
+    if (addrtable[opcode] != acc) opticks++;
 
     if (value & 1) setcarry();
         else clearcarry();
@@ -539,6 +567,7 @@ static void rol() {
     if (addrtable[opcode] != acc) penaltym = 2;
     value = getvalue(memory_16bit());
     result = (value << 1) | (regs.status & FLAG_CARRY);
+    if (addrtable[opcode] != acc) opticks++;
 
     carrycalc(result, memory_16bit());
     zerocalc(result, memory_16bit());
@@ -551,6 +580,7 @@ static void ror() {
     if (addrtable[opcode] != acc) penaltym = 2;
     value = getvalue(memory_16bit());
     result = (value >> 1) | ((regs.status & FLAG_CARRY) << (memory_16bit() ? 15 : 7));
+    if (addrtable[opcode] != acc) opticks++;
 
     if (value & 1) setcarry();
         else clearcarry();

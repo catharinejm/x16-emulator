@@ -23,6 +23,9 @@
 // *******************************************************************************************
 
 static void ainx() { 		// absolute indexed branch
+    if (opcode == 0xFC) {
+        return; // jsr (addr,X) is weird, push happens between addr byte reads. everything handled in jsr()
+    }
     uint16_t eahelp, eahelp2;
     eahelp = (uint16_t)read6502(regs.pc, regs.k) | (uint16_t)((uint16_t)read6502(regs.pc+1, regs.k) << 8);
     eahelp = (eahelp + regs.x) & 0xFFFF;
@@ -31,8 +34,13 @@ static void ainx() { 		// absolute indexed branch
 #else
     eahelp2 = eahelp + 1; // the 65c02 doesn't have the bug
 #endif
+    opticks++; // 1 cycle for add X
     ea = (uint16_t)read6502(eahelp, regs.k) | ((uint16_t)read6502(eahelp2, regs.k) << 8);
     regs.pc += 2;
+}
+
+static void ainxjsr() {
+    
 }
 
 // *******************************************************************************************
@@ -124,6 +132,7 @@ static void tsb() {
     penaltym = 2;
     value = getvalue(memory_16bit()); 							// Read memory
     result = acc_for_mode() & value;                // calculate A & memory
+    opticks++;
     zerocalc(result, memory_16bit()); 								// Set Z flag from this.
     result = value | acc_for_mode(); 				// Write back value read, A bits are set.
     putvalue(result, memory_16bit());
@@ -133,6 +142,7 @@ static void trb() {
     penaltym = 2;
     value = getvalue(memory_16bit()); 							// Read memory
     result = acc_for_mode() & value;  			// calculate A & memory
+    opticks++;
     zerocalc(result, memory_16bit()); 								// Set Z flag from this.
     result = value & (memory_16bit() ? regs.c ^ 0xFFFF : regs.a ^ 0xFF); 		    	// Write back value read, A bits are clear.
     putvalue(result, memory_16bit());
