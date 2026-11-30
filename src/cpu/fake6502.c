@@ -181,6 +181,12 @@ __attribute__((unused)) static uint16_t getvalue16() {
     return((uint16_t)read6502(ea, bank_byte(ea)) | ((uint16_t)read6502(ea+1, wrappedBankByte(ea)) << 8));
 }
 
+#define is_RMW() \
+    (optable[opcode] == asl || optable[opcode] == dec || \
+     optable[opcode] == inc || optable[opcode] == lsr || \
+     optable[opcode] == rol || optable[opcode] == ror || \
+     optable[opcode] == trb || optable[opcode] == tsb)
+
 static void putvalue(uint16_t saveval, bool use16Bit) {
     if (addrtable[opcode] == acc) {
         if (use16Bit) {
@@ -189,8 +195,14 @@ static void putvalue(uint16_t saveval, bool use16Bit) {
             regs.a = (uint8_t)(saveval & 0x00FF);
         }
     } else if (use16Bit) {
-        write6502(ea, bank_byte(ea), (saveval & 0x00FF));
-        write6502(ea + 1, wrappedBankByte(ea), saveval >> 8);
+        if (is_RMW()) {
+            // 16-bit RMW instructions write the HIGH byte first
+            write6502(ea + 1, wrappedBankByte(ea), saveval >> 8);
+            write6502(ea, bank_byte(ea), (saveval & 0x00FF));
+        } else {
+            write6502(ea, bank_byte(ea), (saveval & 0x00FF));
+            write6502(ea + 1, wrappedBankByte(ea), saveval >> 8);
+        }
     } else {
         write6502(ea, bank_byte(ea), (saveval & 0x00FF));
     }
