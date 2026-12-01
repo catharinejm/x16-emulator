@@ -1595,6 +1595,54 @@ emscripten_main_loop(void) {
 }
 
 
+void emulator_step_peripherals(uint32_t base_clocks, uint32_t microstep) {
+	// I think clockticks6502 should probably be uint64_t, bc it's
+	// going to roll over every ~536 seconds at 8MHz. For now, just go
+	// with it
+	static uint64_t clocks_stepped_to = 0;
+	static uint32_t rollovers = 0;
+	if ((uint32_t)clocks_stepped_to > base_clocks && (uint32_t)clocks_stepped_to - base_clocks > (1u << 31)) {
+		rollovers++;
+	}
+	uint64_t adjusted_base = ((uint64_t)rollovers << 32) + base_clocks;
+
+	int64_t step_to = adjusted_base + microstep;
+	int64_t clocks = step_to - (int64_t)clocks_stepped_to;
+
+	if (clocks > (int64_t)UINT_MAX || clocks < -(int64_t)UINT_MAX)) {
+		fprintf(stderr, "FATAL: clocks overflows 32-bits: %ld\n", clocks);
+		abort();
+	}
+	if (clocks < 0) {
+		fprintf(stderr, "ERROR: stepped too far ahead")
+	}
+	else if (clocks > 0) {
+		clocks_stepped_to += clocks;
+		via1_step(clocks);
+		vera_spi_step(MHZ, clocks);
+		if (has_serial) {
+			serial_step(clocks);
+		}
+		if (has_via2) {
+			via2_step(clocks);
+		}
+		if (!headless) {
+			new_frame |= video_step(MHZ, clocks, false);
+		}
+
+		for (uint32_t i = 0; i < clocks; i++) {
+			i2c_step();
+		}
+		rtc_step(clocks);
+
+		if (!headless) {
+			audio_step(clocks);
+		}
+
+		midi_serial_step(clocks);
+	}
+}
+
 void *
 emulator_loop(void *param)
 {
@@ -1729,31 +1777,10 @@ emulator_loop(void *param)
 		instruction_counter += waiting ^ 0x1;
 
 		step6502();
-		uint32_t clocks = clockticks6502 - old_clockticks6502;
+
 		old_clockticks6502 = clockticks6502;
+		emulator_step_peripherals(clockticks6502, 0);
 		bool new_frame = false;
-		via1_step(clocks);
-		vera_spi_step(MHZ, clocks);
-		if (has_serial) {
-			serial_step(clocks);
-		}
-		if (has_via2) {
-			via2_step(clocks);
-		}
-		if (!headless) {
-			new_frame |= video_step(MHZ, clocks, false);
-		}
-
-		for (uint32_t i = 0; i < clocks; i++) {
-			i2c_step();
-		}
-		rtc_step(clocks);
-
-		if (!headless) {
-			audio_step(clocks);
-		}
-
-		midi_serial_step(clocks);
 
 		if (!headless && new_frame) {
 			if (nvram_dirty && nvram_path) {
