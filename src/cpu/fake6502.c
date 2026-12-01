@@ -91,6 +91,7 @@
 #include <stdio.h>
 #include <stdint.h>
 #include <stdbool.h>
+#include <limits.h>
 
 // 6502 / 65816 registers
 
@@ -272,6 +273,13 @@ static void real_step6502() {
 }
 
 void exec6502(uint32_t tickcount) {
+    while (tickcount > (uint32_t)INT_MAX) {
+        exec6502(INT_MAX);
+        tickcount -= INT_MAX;
+    }
+
+    // I'm not sure this is correct. In principle an interrupt could
+    // occur before tickcount passes.
 	if (waiting) {
 		clockticks6502 += tickcount;
 		clockgoal6502 = clockticks6502;
@@ -283,8 +291,13 @@ void exec6502(uint32_t tickcount) {
     clockgoal6502 += tickcount;
 
     uint32_t clockstart = clockticks6502;
+    // clockticks6502 rolls over, so we can't do clockticks6502 < clockgoal6502
     while (clockticks6502 - clockstart < tickcount) {
         real_step6502();
+        if (waiting) {
+            clockticks6502 = clockgoal6502;
+            break;
+        }
     }
 }
 

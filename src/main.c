@@ -1597,44 +1597,45 @@ emscripten_main_loop(void) {
 
 void emulator_step_peripherals(uint32_t base_clocks, uint32_t microstep) {
 	// I think clockticks6502 should probably be uint64_t, bc it's
-	// going to roll over every ~536 seconds at 8MHz.
-	static uint64_t clocks_stepped_to = 0;
-	static uint32_t rollovers = 0;
+	// going to roll over every ~536 seconds at 8MHz. But since it's
+	// not, use uint32_t here as well and just be careful.
+	static uint32_t already_stepped_to = 0;
 
-	if ((uint32_t)clocks_stepped_to > base_clocks && (uint32_t)clocks_stepped_to - base_clocks > (1u << 31)) {
-		rollovers++;
+	// If microstep is > INT_MAX then we can't do the comparisons below
+	while (microstep > (uint32_t)INT_MAX) {
+		emulator_step_peripherals(base_clocks, INT_MAX);
+		microstep -= INT_MAX;
 	}
-	uint64_t adjusted_base = ((uint64_t)rollovers << 32) + base_clocks;
 
-	uint64_t step_to = adjusted_base + microstep;
+	uint32_t step_to = base_clocks + microstep;
 
-	if (clocks_stepped_to > step_to) {
-		fprintf(stderr, "ERROR: stepped too far ahead");
+	// base_clocks and already_stepped_to may roll over; be cautions with comparisons
+	if (already_stepped_to - base_clocks > microstep) {
+		fprintf(stderr, "ERROR: stepped too far ahead\n");
 	}
-	else {
-		uint64_t clocks = step_to - clocks_stepped_to;
-		clocks_stepped_to = step_to;
-		if (clocks > 0) {
-			via1_step(clocks);
-			vera_spi_step(MHZ, clocks);
-			if (has_serial) {
-				serial_step(clocks);
-			}
-			if (has_via2) {
-				via2_step(clocks);
-			}
-
-			for (uint32_t i = 0; i < clocks; i++) {
-				i2c_step();
-			}
-			rtc_step(clocks);
-
-			if (!headless) {
-				audio_step(clocks);
-			}
-
-			midi_serial_step(clocks);
+	else if (already_stepped_to != step_to) {
+		uint32_t clocks = step_to - already_stepped_to;
+		already_stepped_to = step_to;
+		
+		via1_step(clocks);
+		vera_spi_step(MHZ, clocks);
+		if (has_serial) {
+			serial_step(clocks);
 		}
+		if (has_via2) {
+			via2_step(clocks);
+		}
+
+		for (uint32_t i = 0; i < clocks; i++) {
+			i2c_step();
+		}
+		rtc_step(clocks);
+
+		if (!headless) {
+			audio_step(clocks);
+		}
+
+		midi_serial_step(clocks);
 	}
 }
 
