@@ -123,8 +123,11 @@ static void _do_branch(int condition) {
         oldpc = regs.pc;
         regs.pc += reladdr;
         clockticks6502++;
-        if ((oldpc & 0xFF00) != (regs.pc & 0xFF00)) //check if jump crossed a page boundary
+        opticks++;
+        if ((oldpc & 0xFF00) != (regs.pc & 0xFF00)) { //check if jump crossed a page boundary
             penaltye = 1;
+            if (regs.e) opticks++;
+        }
     }
 }
 
@@ -388,7 +391,7 @@ static void jsr_ainx() {
 
 static void jsl() {
     uint16_t addr = read6502(regs.pc++, regs.k);
-    eahelp |= ((uint16_t)read6502(regs.pc++, regs.k)) << 8;
+    addr |= ((uint16_t)read6502(regs.pc++, regs.k)) << 8;
     push8(regs.k);
     opticks++; // 1 cycle IO
     uint8_t k = read6502(regs.pc++, regs.k);
@@ -523,6 +526,7 @@ static void php() {
 
 static void pla() {
     penaltym = 1;
+    opticks++; // extra cycle IO before pull
     if (memory_16bit()) {
         regs.c = pull16();
         zerocalc(regs.c, 1);
@@ -535,16 +539,19 @@ static void pla() {
 }
 
 static void plb() {
+    opticks++; // extra cycle IO before pull
     regs.db = pull8();
     zerocalc(regs.db, 0);
     signcalc(regs.db, 0);
 }
 
 static void pld() {
+    opticks++; // extra cycle IO before pull
     regs.dp = pull16();
 }
 
 static void plp() {
+    opticks++; // extra cycle IO before pull
     regs.status = pull8();
     if (regs.e) {
         regs.status |= FLAG_INDEX_WIDTH | FLAG_MEMORY_WIDTH;
@@ -556,6 +563,7 @@ static void plp() {
 
 static void rep() {
     value = getvalue(0);
+    opticks++; // extra cycle for rep
     regs.status &= ~(value & 0xFF);
 
     if (regs.e) {
@@ -725,6 +733,7 @@ static void sei() {
 
 static void sep() {
     regs.status |= getvalue(0) & 0xFF;
+    opticks++; // extra cycle for sep
     if (regs.e) {
         regs.status |= FLAG_INDEX_WIDTH | FLAG_MEMORY_WIDTH;
     }

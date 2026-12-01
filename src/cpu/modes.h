@@ -13,12 +13,15 @@
 //                      $12FF and $1200. This has been fixed in the 65C02.
 //
 static void imp() { //implied
+    opticks++;
 }
 
 static void imp8() { // brk / cop
+    opticks++;
 }
 
 static void acc() { //accumulator
+    opticks++;
 }
 
 static void imm8() { //immediate, 8bit

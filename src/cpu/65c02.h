@@ -39,10 +39,6 @@ static void ainx() { 		// absolute indexed branch
     regs.pc += 2;
 }
 
-static void ainxjsr() {
-    
-}
-
 // *******************************************************************************************
 //
 //								Store zero to memory.
@@ -63,7 +59,11 @@ static void stz() {
 static void bra() {
     oldpc = regs.pc;
     regs.pc += reladdr;
-    if (regs.e && (oldpc & 0xFF00) != (regs.pc & 0xFF00)) clockticks6502++; //check if jump crossed a page boundary
+    opticks++;
+    if (regs.e && (oldpc & 0xFF00) != (regs.pc & 0xFF00)) {
+        penaltye = 1;
+        opticks++;
+    }
 }
 
 // *******************************************************************************************
@@ -84,6 +84,7 @@ static void phx() {
 
 static void plx() {
     penaltyx = 1;
+    opticks++; // extra cycle IO before pull
 
     if (index_16bit()) {
         regs.x = pull16();
@@ -109,6 +110,7 @@ static void phy() {
 
 static void ply() {
     penaltyx = 1;
+    opticks++; // extra cycle IO before pull
 
     if (index_16bit()) {
         regs.y = pull16();

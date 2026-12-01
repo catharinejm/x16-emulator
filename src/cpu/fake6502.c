@@ -103,7 +103,7 @@ uint16_t opcode_addr, oldpc, reladdr, value;
 uint32_t ea;
 uint32_t result;
 uint8_t opcode, oldstatus;
-uint8_t opticks;
+uint32_t opticks;
 
 bool warn_rockwell = true;
 
@@ -181,6 +181,12 @@ __attribute__((unused)) static uint16_t getvalue16() {
     return((uint16_t)read6502(ea, bank_byte(ea)) | ((uint16_t)read6502(ea+1, wrappedBankByte(ea)) << 8));
 }
 
+static void putvalue(uint16_t saveval, bool use16Bit);
+
+#include "instructions.h"
+#include "65c02.h"
+#include "tables.h"
+
 #define is_RMW() \
     (optable[opcode] == asl || optable[opcode] == dec || \
      optable[opcode] == inc || optable[opcode] == lsr || \
@@ -207,10 +213,6 @@ static void putvalue(uint16_t saveval, bool use16Bit) {
         write6502(ea, bank_byte(ea), (saveval & 0x00FF));
     }
 }
-
-#include "instructions.h"
-#include "65c02.h"
-#include "tables.h"
 
 void nmi6502() {
     interrupt6502(INT_NMI);
@@ -276,9 +278,13 @@ void step6502() {
 		return;
 	}
 
+    uint8_t start_P = regs.status;
+    bool start_E = regs.e;
+    uint8_t start_rom_bank = memory_get_rom_bank();
+    uint8_t start_ram_bank = memory_get_ram_bank();
     opcode_addr = regs.pc;
 
-    opticks = 1;
+    opticks = 0;
     opcode = read6502(regs.pc++, regs.k);
 
     if (regs.e) {
@@ -292,6 +298,7 @@ void step6502() {
     penaltyn = 0;
     penaltyx = 0;
 
+    uint32_t start_ticks = clockticks6502;
     (*addrtable[opcode])();
     (*optable[opcode])();
     clockticks6502 += ticktable[opcode];

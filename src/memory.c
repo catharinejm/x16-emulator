@@ -220,6 +220,7 @@ real_read6502(uint16_t address, uint8_t bank, bool debugOn, int16_t x16Bank)
 		if (!debugOn && address >= 0x9fa0) {
 			// slow IO5-7 range
 			clockticks6502 += 3;
+			opticks += 3;
 		}
 		if (address >= 0x9f00 && address < 0x9f10) {
 			return via1_read(address & 0xf, debugOn);
@@ -231,6 +232,7 @@ real_read6502(uint16_t address, uint8_t bank, bool debugOn, int16_t x16Bank)
 			// slow IO2 range
 			if (!debugOn) {
 				clockticks6502 += 3;
+				opticks += 3;
 			}
 			if ((address & 0x01) != 0) { // partial decoding in this range
 				audio_render();
@@ -313,6 +315,7 @@ write6502(uint16_t address, uint8_t bank, uint8_t value)
 		if (address >= 0x9fa0) {
 			// slow IO5-7 range
 			clockticks6502 += 3;
+			opticks += 3;
 		}
 		if (address >= 0x9f00 && address < 0x9f10) {
 			via1_write(address & 0xf, value);
@@ -322,6 +325,7 @@ write6502(uint16_t address, uint8_t bank, uint8_t value)
 			video_write(address & 0x1f, value);
 		} else if (address >= 0x9f40 && address < 0x9f60) {
 			// slow IO2 range
+			opticks += 3;
 			clockticks6502 += 3;
 			if ((address & 0x01) == 0) {   // YM reg (partially decoded)
 				addr_ym = value;
