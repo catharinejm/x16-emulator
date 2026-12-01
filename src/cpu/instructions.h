@@ -73,7 +73,7 @@ static void adc() {
             uint8_t ovresult = (tmp & 0x0F) | (tmpov & 0xF0);
             overflowcalc8((uint16_t)ovresult, (uint16_t)regs.a, value);
         }
-        clockticks6502 += (uint32_t)(!regs.is65c816);
+        penaltybcd = 1;
     } else {
         if (memory_16bit()) {
             value = getvalue(1);
@@ -124,7 +124,7 @@ static void _do_branch(int condition) {
     if (condition) {
         oldpc = regs.pc;
         regs.pc += reladdr;
-        clockticks6502++;
+        penaltyb = 1;
         opticks++;
         if ((oldpc & 0xFF00) != (regs.pc & 0xFF00)) { //check if jump crossed a page boundary
             penaltye = 1;
@@ -712,7 +712,7 @@ static void sbc() {
             overflowcalc8((uint16_t)ovresult, (uint16_t)regs.a, value ^ 0xFF);
         }
 
-        clockticks6502 += (uint32_t)(!regs.is65c816);
+        penaltybcd = 1;
     } else {
         if (memory_16bit()) {
             value = getvalue(1) ^ 0xFFFF;

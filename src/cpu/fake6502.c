@@ -113,6 +113,9 @@ uint8_t penaltye = 0;
 uint8_t penaltyn = 0;
 uint8_t penaltyx = 0;
 uint8_t penaltyd = 0;
+uint8_t penaltyb = 0;
+uint8_t penaltyio = 0;
+uint8_t penaltybcd = 0;
 uint8_t waiting = 0;
 
 //externally supplied functions
@@ -231,6 +234,43 @@ void irq6502() {
 uint8_t callexternal = 0;
 void (*loopexternal)();
 
+static void real_step6502() {
+    opticks = 0;
+    opcode = read6502(regs.pc++, regs.k);
+
+    if (regs.e) {
+        regs.status |= FLAG_INDEX_WIDTH | FLAG_MEMORY_WIDTH;
+    }
+
+    penaltyop = 0;
+    penaltyaddr = 0;
+    penaltym = 0;
+    penaltye = 0;
+    penaltyn = 0;
+    penaltyx = 0;
+    penaltyb = 0;
+    penaltyio = 0;
+    penaltybcd = 0;
+
+    (*addrtable[opcode])();
+    (*optable[opcode])();
+    clockticks6502 += ticktable[opcode];
+
+    if (penaltyop && penaltyaddr) clockticks6502++;
+    if (memory_16bit()) clockticks6502 += penaltym;
+    if (index_16bit()) clockticks6502 += penaltyx;
+    if (penaltyn && !regs.e) clockticks6502++;
+    if (penaltye && regs.e) clockticks6502++;
+    if (penaltyd) clockticks6502 ++;
+    if (regs.is65c816 && penaltybcd) clockticks6502++;
+    clockticks6502 += penaltyb;
+    clockticks6502 += penaltyio;
+
+    instructions++;
+
+    if (callexternal) (*loopexternal)();
+}
+
 void exec6502(uint32_t tickcount) {
 	if (waiting) {
 		clockticks6502 += tickcount;
@@ -242,34 +282,9 @@ void exec6502(uint32_t tickcount) {
 
     clockgoal6502 += tickcount;
 
-    while (clockticks6502 < clockgoal6502) {
-        opticks = 1;
-        opcode = read6502(regs.pc++, regs.k);
-
-        if (regs.e) {
-            regs.status |= FLAG_INDEX_WIDTH | FLAG_MEMORY_WIDTH;
-        }
-
-        penaltyop = 0;
-        penaltyaddr = 0;
-        penaltym = 0;
-        penaltye = 0;
-        penaltyn = 0;
-        penaltyx = 0;
-
-        (*addrtable[opcode])();
-        (*optable[opcode])();
-        clockticks6502 += ticktable[opcode];
-
-        if (!regs.e && penaltyop && penaltyaddr) clockticks6502++;
-        if (memory_16bit()) clockticks6502 += penaltym;
-        if (index_16bit()) clockticks6502 += penaltyx;
-        if (penaltyn && !regs.e) clockticks6502++;
-        if (penaltye && regs.e) clockticks6502++;
-
-        instructions++;
-
-        if (callexternal) (*loopexternal)();
+    uint32_t clockstart = clockticks6502;
+    while (clockticks6502 - clockstart < tickcount) {
+        real_step6502();
     }
 }
 
@@ -286,31 +301,9 @@ void step6502() {
     uint8_t start_ram_bank = memory_get_ram_bank();
     opcode_addr = regs.pc;
 
-    opticks = 0;
-    opcode = read6502(regs.pc++, regs.k);
-
-    if (regs.e) {
-        regs.status |= FLAG_INDEX_WIDTH | FLAG_MEMORY_WIDTH;
-    }
-
-    penaltyop = 0;
-    penaltyaddr = 0;
-    penaltym = 0;
-    penaltye = 0;
-    penaltyn = 0;
-    penaltyx = 0;
-
     uint32_t start_ticks = clockticks6502;
-    (*addrtable[opcode])();
-    (*optable[opcode])();
-    clockticks6502 += ticktable[opcode];
+    real_step6502();
 
-    if (penaltyop && penaltyaddr) clockticks6502++;
-    if (memory_16bit()) clockticks6502 += penaltym;
-    if (index_16bit()) clockticks6502 += penaltyx;
-    if (penaltyn && !regs.e) clockticks6502++;
-    if (penaltye && regs.e) clockticks6502++;
-    if (penaltyd) clockticks6502 ++;
     clockgoal6502 = clockticks6502;
 
     static bool loggedalready[65536] = {0};
@@ -322,10 +315,6 @@ void step6502() {
         fprintf(stderr, "tick mismatch! %s:%04hX: (P=%08b E=%d) %.3s (%02hhX) opticks = %d, computed = %d\n", bank, opcode_addr, start_P, start_E, mnemtable[opcode], opcode, opticks, clockticks6502 - start_ticks);
         // fprintf(stderr, "\tpenaltyop: %d, penaltyaddr: %d, penaltym: %d, penaltyx: %d, penaltyn: %d, penaltye: %d\n", penaltyop, penaltyaddr, penaltym, penaltyx, penaltyn, penaltye);
     }
-
-    instructions++;
-
-    if (callexternal) (*loopexternal)();
 }
 
 void hookexternal(void *funcptr) {

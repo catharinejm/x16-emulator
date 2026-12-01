@@ -13,6 +13,7 @@ extern void exec6502(uint32_t tickcount);
 extern void irq6502();
 extern void nmi6502();
 extern uint32_t clockticks6502;
+extern uint8_t penaltyio;
 extern uint32_t opticks;
 extern uint8_t waiting;
 extern bool warn_rockwell;

@@ -183,8 +183,8 @@ static void bbr(uint16_t bitmask)
 	if ((getvalue(0) & bitmask) == 0) {
 		oldpc = regs.pc;
 		regs.pc += reladdr;
-		if ((oldpc & 0xFF00) != (regs.pc & 0xFF00)) clockticks6502 += 2; //check if jump crossed a page boundary
-		else clockticks6502++;
+		if ((oldpc & 0xFF00) != (regs.pc & 0xFF00)) penaltyb = 2; //check if jump crossed a page boundary
+		else penaltyb = 1;
 	}
 }
 
@@ -203,8 +203,8 @@ static void bbs(uint16_t bitmask)
 	if ((getvalue(0) & bitmask) != 0) {
 		oldpc = regs.pc;
 		regs.pc += reladdr;
-		if ((oldpc & 0xFF00) != (regs.pc & 0xFF00)) clockticks6502 += 2; //check if jump crossed a page boundary
-		else clockticks6502++;
+		if ((oldpc & 0xFF00) != (regs.pc & 0xFF00)) penaltyb = 2; //check if jump crossed a page boundary
+		else penaltyb = 1;
 	}
 }
 
