@@ -119,3 +119,23 @@ static const uint32_t ticktable_c816[256] = {
 /* E */       2,    6,    3,    4,    3,    3,    5,    6,    2,    2,    2,    3,    4,    4,    6,    5, /* E */
 /* F */       2,    5,    5,    7,    5,    4,    6,    6,    2,    4,    4,    2,    8,    4,    7,    5  /* F */
 };
+
+static const char mnemtable_c816[256][4] = {
+/*        |   0   |   1   |   2   |   3   |   4   |   5   |   6   |   7   |   8   |   9   |   A   |   B   |   C   |   D   |   E   |   F   |     */
+/* 0 */     "brk",  "ora",  "cop",  "ora",  "tsb",  "ora",  "asl",  "ora",  "php",  "ora",  "asl",  "phd",  "tsb",  "ora",  "asl",  "ora", /* 0 */
+/* 1 */     "bpl",  "ora",  "ora",  "ora",  "trb",  "ora",  "asl",  "ora",  "clc",  "ora",  "inc",  "tcs",  "trb",  "ora",  "asl",  "ora", /* 1 */
+/* 2 */     "jsr",  "and",  "jsl",  "and",  "bit",  "and",  "rol",  "and",  "plp",  "and",  "rol",  "pld",  "bit",  "and",  "rol",  "and", /* 2 */
+/* 3 */     "bmi",  "and",  "and",  "and",  "bit",  "and",  "rol",  "and",  "sec",  "and",  "dec",  "tsc",  "bit",  "and",  "rol",  "and", /* 3 */
+/* 4 */     "rti",  "eor",  "wdm",  "eor",  "mvp",  "eor",  "lsr",  "eor",  "pha",  "eor",  "lsr",  "phk",  "jmp",  "eor",  "lsr",  "eor", /* 4 */
+/* 5 */     "bvc",  "eor",  "eor",  "eor",  "mvn",  "eor",  "lsr",  "eor",  "cli",  "eor",  "phy",  "tcd",  "jml",  "eor",  "lsr",  "eor", /* 5 */
+/* 6 */     "rts",  "adc",  "per",  "adc",  "stz",  "adc",  "ror",  "adc",  "pla",  "adc",  "ror",  "rtl",  "jmp",  "adc",  "ror",  "adc", /* 6 */
+/* 7 */     "bvs",  "adc",  "adc",  "adc",  "stz",  "adc",  "ror",  "adc",  "sei",  "adc",  "ply",  "tdc",  "jmp",  "adc",  "ror",  "adc", /* 7 */
+/* 8 */     "bra",  "sta",  "brl",  "sta",  "sty",  "sta",  "stx",  "sta",  "dey",  "bit",  "txa",  "phb",  "sty",  "sta",  "stx",  "sta", /* 8 */
+/* 9 */     "bcc",  "sta",  "sta",  "sta",  "sty",  "sta",  "stx",  "sta",  "tya",  "sta",  "txs",  "txy",  "stz",  "sta",  "stz",  "sta", /* 9 */
+/* A */     "ldy",  "lda",  "ldx",  "lda",  "ldy",  "lda",  "ldx",  "lda",  "tay",  "lda",  "tax",  "plb",  "ldy",  "lda",  "ldx",  "lda", /* A */
+/* B */     "bcs",  "lda",  "lda",  "lda",  "ldy",  "lda",  "ldx",  "lda",  "clv",  "lda",  "tsx",  "tyx",  "ldy",  "lda",  "ldx",  "lda", /* B */
+/* C */     "cpy",  "cmp",  "rep",  "cmp",  "cpy",  "cmp",  "dec",  "cmp",  "iny",  "cmp",  "dex",  "wai",  "cpy",  "cmp",  "dec",  "cmp", /* C */
+/* D */     "bne",  "cmp",  "cmp",  "cmp",  "pei",  "cmp",  "dec",  "cmp",  "cld",  "cmp",  "phx",  "dbg",  "jml",  "cmp",  "dec",  "cmp", /* D */
+/* E */     "cpx",  "sbc",  "sep",  "sbc",  "cpx",  "sbc",  "inc",  "sbc",  "inx",  "sbc",  "nop",  "xba",  "cpx",  "sbc",  "inc",  "sbc", /* E */
+/* F */     "beq",  "sbc",  "sbc",  "sbc",  "pea",  "sbc",  "inc",  "sbc",  "sed",  "sbc",  "plx",  "xce",  "jsr",  "sbc",  "inc",  "sbc"  /* F */
+};

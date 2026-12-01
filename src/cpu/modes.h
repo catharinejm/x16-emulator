@@ -49,7 +49,8 @@ static void imm16() {
     regs.pc += 2;
 }
 
-static void _zp_with_offset(uint16_t offset) {
+static uint16_t _compute_zp() {
+    // compute dp address assuming no register offset
     uint16_t imm_value = (uint16_t) read6502((uint16_t)regs.pc++, regs.k);
 
     if (regs.dp & 0x00FF) {
@@ -57,34 +58,37 @@ static void _zp_with_offset(uint16_t offset) {
         penaltyd = 1;
     }
 
-    ea = direct_page_add(imm_value + offset);
+    return imm_value;
 }
 
 static void _zp_long_with_offset(uint16_t offset) {
+    // [dp] and [dp],Y have the same cycle layout, so they can share this function
     uint16_t eahelp;
     eahelp = (uint16_t)read6502(regs.pc++, regs.k);
-
-    ea = (uint32_t)read6502(direct_page_add(eahelp), 0);
-    ea |= ((uint32_t)read6502(direct_page_add(eahelp + 1), 0) << 8);
-    ea |= ((uint32_t)read6502(direct_page_add(eahelp + 2), 0) << 16);
-    ea = mask_long_addr(ea + offset);
 
     if (regs.dp & 0x00FF) {
         opticks++;
         penaltyd = 1;
     }
+
+    ea = (uint32_t)read6502(direct_page_add(eahelp), 0);
+    ea |= ((uint32_t)read6502(direct_page_add(eahelp + 1), 0) << 8);
+    ea |= ((uint32_t)read6502(direct_page_add(eahelp + 2), 0) << 16);
+    ea = mask_long_addr(ea + offset);
 }
 
 static void zp() { //zero-page
-    _zp_with_offset(0);
+    ea = _compute_zp();
 }
 
 static void zpx() { //zero-page,X
-    _zp_with_offset(regs.x);
+    opticks++; // add cycle for add .X
+    ea = direct_page_add(_compute_zp() + regs.x);
 }
 
 static void zpy() { //zero-page,Y
-    _zp_with_offset(regs.y);
+    opticks++; // add cycle for add .Y
+    ea = direct_page_add(_compute_zp() + regs.y);
 }
 
 static void rel() { //relative for branch ops (8-bit immediate value, sign-extended)
@@ -119,7 +123,6 @@ static void absx() { //absolute,X
     ea = mask_long_addr(ea + regs.x);
 
     if (index_16bit() || startpage != (ea & 0xFF00)) { //one cycle penlty for page-crossing or 16-bit index on some opcodes
-        opticks++;
         penaltyaddr = 1;
     }
 
@@ -144,7 +147,6 @@ static void absy() { //absolute,Y
     ea = mask_long_addr(ea + regs.y);
 
     if (index_16bit() || startpage != (ea & 0xFF00)) { //one cycle penlty for page-crossing or 16-bit index on some opcodes
-        opticks++;
         penaltyaddr = 1;
     }
 
@@ -179,13 +181,14 @@ static void aindl() { // [addr]    uint16_t eahelp, eahelp2;
 static void ind0() { // (zp)
     uint16_t eahelp;
     eahelp = (uint16_t)read6502(regs.pc++, regs.k);
-    ea = (uint16_t)read6502(direct_page_add(eahelp), 0);
-    ea |= ((uint16_t)read6502(direct_page_add(eahelp + 1), 0) << 8);
 
     if (regs.dp & 0x00FF) {
         opticks++;
         penaltyd = 1;
     }
+
+    ea = (uint16_t)read6502(direct_page_add(eahelp), 0);
+    ea |= ((uint16_t)read6502(direct_page_add(eahelp + 1), 0) << 8);
 }
 
 static void indl0() { // [dp]
@@ -195,30 +198,31 @@ static void indl0() { // [dp]
 static void indx() { // (indirect,X)
     uint16_t eahelp;
     eahelp = (uint16_t)read6502(regs.pc++, regs.k) + regs.x;
-    ea = (uint16_t)read6502(direct_page_add(eahelp), 0);
-    ea |= ((uint16_t)read6502(direct_page_add(eahelp + 1), 0) << 8);
 
     if (regs.dp & 0x00FF) {
         opticks++;
         penaltyd = 1;
     }
+
+    ea = (uint16_t)read6502(direct_page_add(eahelp), 0);
+    ea |= ((uint16_t)read6502(direct_page_add(eahelp + 1), 0) << 8);
 }
 
 static void indy() { // (indirect),Y
     uint16_t eahelp, startpage;
     eahelp = (uint16_t)read6502(regs.pc++, regs.k);
-    ea = (uint16_t)read6502(direct_page_add(eahelp), 0);
-    ea |= ((uint16_t)read6502(direct_page_add(eahelp + 1), 0) << 8);
-    startpage = ea & 0xFF00;
-    ea += regs.y;
 
     if (regs.dp & 0x00FF) {
         opticks++;
         penaltyd = 1;
     }
 
+    ea = (uint16_t)read6502(direct_page_add(eahelp), 0);
+    ea |= ((uint16_t)read6502(direct_page_add(eahelp + 1), 0) << 8);
+    startpage = ea & 0xFF00;
+    ea += regs.y;
+
     if (index_16bit() || startpage != (ea & 0xFF00)) { //one cycle penlty for page-crossing or 16-bit index on some opcodes
-        opticks++;
         penaltyaddr = 1;
     }
 }
@@ -230,13 +234,12 @@ static void indly() { // [dp],Y
 static void ind0p() { // (zp) used by PEI, which doesn't do wraparound calculations
     uint16_t eahelp;
     eahelp = (uint16_t)read6502(regs.pc++, regs.k);
-    ea = (uint16_t)read6502(regs.dp + eahelp, 0);
-    ea |= ((uint16_t)read6502(regs.dp + eahelp + 1, 0) << 8);
-
     if (regs.dp & 0x00FF) {
         opticks++;
         penaltyd = 1;
     }
+    ea = (uint16_t)read6502(regs.dp + eahelp, 0);
+    ea |= ((uint16_t)read6502(regs.dp + eahelp + 1, 0) << 8);
 }
 
 static void zprel() { // zero-page, relative for branch ops (8-bit immediatel value, sign-extended) - only used for the 65C02's Rockwell extensions
@@ -249,13 +252,17 @@ static void zprel() { // zero-page, relative for branch ops (8-bit immediatel va
 
 static void sr() { // absolute,S
     ea = regs.sp + (uint16_t)read6502(regs.pc++, regs.k);
+    opticks++; // 1 cycle for adding .S
 }
 
 static void sridy() { // (indirect,S),Y
     uint16_t eahelp;
     eahelp = regs.sp + (uint16_t)read6502(regs.pc++, regs.k);
-    ea = (uint16_t)read6502(eahelp, 0) | ((uint16_t)read6502(eahelp + 1, 0) << 8);
+    opticks++; // 1 cycle for adding .S
+    ea = (uint16_t)read6502(eahelp, 0);
+    ea |= ((uint16_t)read6502(eahelp + 1, 0) << 8);
     ea += (uint16_t)regs.y;
+    opticks++; // 1 cycle for adding .Y
 }
 
 static void bmv() { // block move

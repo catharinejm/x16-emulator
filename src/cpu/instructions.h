@@ -15,6 +15,7 @@
 //
 static void adc() {
     penaltyop = 1;
+    if (penaltyaddr) opticks++;
     penaltym = 1;
     if (regs.status & FLAG_DECIMAL) {
         uint16_t tmp, tmp2;
@@ -95,6 +96,7 @@ static void adc() {
 
 static void and() {
     penaltyop = 1;
+    if (penaltyaddr) opticks++;
     penaltym = 1;
     value = getvalue(memory_16bit());
     result = acc_for_mode() & value;
@@ -205,6 +207,7 @@ static void clv() {
 
 static void cmp() {
     penaltyop = 1;
+    if (penaltyaddr) opticks++;
     penaltym = 1;
     value = getvalue(memory_16bit());
 
@@ -310,6 +313,7 @@ static void dey() {
 
 static void eor() {
     penaltyop = 1;
+    if (penaltyaddr) opticks++;
     penaltym = 1;
     value = getvalue(memory_16bit());
     result = acc_for_mode() ^ value;
@@ -403,6 +407,7 @@ static void jsl() {
 
 static void lda() {
     penaltyop = 1;
+    if (penaltyaddr) opticks++;
     penaltym = 1;
 
     if (memory_16bit()) {
@@ -419,6 +424,7 @@ static void lda() {
 
 static void ldx() {
     penaltyop = 1;
+    if (penaltyaddr) opticks++;
     penaltyx = 1;
 
     if (index_16bit()) {
@@ -435,6 +441,7 @@ static void ldx() {
 
 static void ldy() {
     penaltyop = 1;
+    if (penaltyaddr) opticks++;
     penaltyx = 1;
 
     if (index_16bit()) {
@@ -478,6 +485,7 @@ static void nop() {
 static void ora() {
     penaltym = 1;
     penaltyop = 1;
+    if (penaltyaddr) opticks++;
     value = getvalue(memory_16bit());
     result = acc_for_mode() | value;
 
@@ -599,6 +607,7 @@ static void ror() {
 }
 
 static void rti() {
+    opticks++; // extra cycle
     regs.status = pull8();
     value = pull16();
     regs.pc = value;
@@ -611,22 +620,27 @@ static void rti() {
             regs.yh = 0;
         }
         regs.k = pull8();
+        penaltyn = 1;
     }
 }
 
 static void rtl() {
+    opticks++; // extra cycle
     value = pull16();
     regs.pc = value + 1;
     regs.k = pull8();
 }
 
 static void rts() {
+    opticks++; // extra cycle
     value = pull16();
+    opticks++; // and another
     regs.pc = value + 1;
 }
 
 static void sbc() {
     penaltyop = 1;
+    if (penaltyaddr) opticks++;
     penaltym = 1;
 
     if (regs.status & FLAG_DECIMAL) {
@@ -745,6 +759,8 @@ static void sep() {
 
 static void sta() {
     penaltym = 1;
+    if (addrtable[opcode] == absx || addrtable[opcode] == absy || addrtable[opcode] == indy)
+        opticks++;
     putvalue(acc_for_mode(), memory_16bit());
 }
 
@@ -921,6 +937,7 @@ static void wdm() {
 }
 
 static void xba() {
+    opticks++;
     uint8_t tmp = regs.b;
     regs.b = regs.a;
     regs.a = tmp;

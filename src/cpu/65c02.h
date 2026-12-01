@@ -47,6 +47,7 @@ static void ainx() { 		// absolute indexed branch
 
 static void stz() {
     penaltym = 1;
+    if (addrtable[opcode] == absx) opticks++;
     putvalue(0, memory_16bit());
 }
 
@@ -167,6 +168,7 @@ static void dbg() {
 // *******************************************************************************************
 
 static void wai() {
+    opticks++;
 	waiting = 1;
 }
 

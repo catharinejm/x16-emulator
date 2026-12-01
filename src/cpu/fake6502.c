@@ -134,6 +134,8 @@ static const uint32_t ticktable_c816[256];
 static void (**addrtable)();
 static void (**optable)();
 static const uint32_t *ticktable;
+// static const char *mnemtable[256] = mnemtable_c816;
+#define mnemtable mnemtable_c816
 
 #include "support.h"
 #include "modes.h"
@@ -310,6 +312,16 @@ void step6502() {
     if (penaltye && regs.e) clockticks6502++;
     if (penaltyd) clockticks6502 ++;
     clockgoal6502 = clockticks6502;
+
+    static bool loggedalready[65536] = {0};
+    if (!loggedalready[opcode_addr] && clockticks6502 - start_ticks != opticks) {
+        loggedalready[opcode_addr] = true;
+        char bank[3] = "--";
+        if (opcode_addr >= 0xc000) snprintf(bank, 3, "%02hhX", start_rom_bank);
+        else if (opcode_addr >= 0xa000) snprintf(bank, 3, "%02hhX", start_ram_bank);
+        fprintf(stderr, "tick mismatch! %s:%04hX: (P=%08b E=%d) %.3s (%02hhX) opticks = %d, computed = %d\n", bank, opcode_addr, start_P, start_E, mnemtable[opcode], opcode, opticks, clockticks6502 - start_ticks);
+        // fprintf(stderr, "\tpenaltyop: %d, penaltyaddr: %d, penaltym: %d, penaltyx: %d, penaltyn: %d, penaltye: %d\n", penaltyop, penaltyaddr, penaltym, penaltyx, penaltyn, penaltye);
+    }
 
     instructions++;
 
