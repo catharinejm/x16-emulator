@@ -22,16 +22,15 @@
 #define CB2 (1 << 3)
 
 typedef struct {
-	unsigned timer_count[2];
-	unsigned pb6_pulse_counts;
+	uint16_t timer_count[2];
 	uint8_t registers[15];
-	bool timer1_m1;
 	bool timer_running[2];
-	bool pb7_output;
+	bool timer_loaded[2];
 	uint8_t cacb;
 } via_t;
 
 static via_t via[2];
+__attribute__((unused)) static via_t *uservia = &via[1];
 
 // only internal logic is handled here, see via1/2 calls for external
 // operations specific to each unit
@@ -42,10 +41,6 @@ via_init(via_t *via)
 	// timer latches, timer counters and SR are not cleared
 	for (int i = 0; i < 4; i++) via->registers[i] = 0;
 	for (int i = 11; i < 15; i++) via->registers[i] = 0;
-	via->timer_running[0] = false;
-	via->timer_running[1] = false;
-	via->timer1_m1 = false;
-	via->pb7_output = true;
 	via->cacb = 0;
 }
 
@@ -126,14 +121,13 @@ via_write(via_t *via, uint8_t reg, uint8_t value)
 			via->registers[7] = value;
 			if (reg == 5) {
 				via->timer_count[0] = ((unsigned)value << 8) | via->registers[6];
-				via->timer_running[0] = true;
-				via->pb7_output = false;
+				via->timer_loaded[0] = true;
 			}
 			break;
 		case 9: // T2H
 			via->registers[13] &= ~0x20;
 			via->timer_count[1] = ((unsigned)value << 8) | via->registers[8];
-			via->timer_running[1] = true;
+			via->timer_loaded[1] = true;
 			break;
 		case 10: // SR
 			via->registers[13] &= ~0x04;
@@ -157,60 +151,63 @@ via_write(via_t *via, uint8_t reg, uint8_t value)
 static void
 via_step(via_t *via, unsigned clocks)
 {
+	if (clocks == 0) return;
+
+	// don't permit a single step to wrap
+	while (clocks > 0xffff) {
+		via_step(via, 0xffff);
+		clocks -= 0xffff;
+	}
+
 	// TODO there's currently no timestamp mechanism to mark exact transition
 	// times, since there's currently no peripherals that require those
 	uint8_t acr = via->registers[11];
 	uint8_t ifr = via->registers[13];
 	// handle timers
-	unsigned cnt;
-	uint32_t tclk, tclk_s, reload;
+
+	uint16_t cnt, tclk;
 	// counter always update even if it's not "running"
 	cnt = via->timer_count[0];
 	tclk = clocks;
-	while (tclk > 0) {
-		if (via->timer1_m1) {
-			reload = (((uint32_t)via->registers[7] << 8) | via->registers[6]);
-			tclk_s = reload + 1;
-			if (tclk < tclk_s) tclk_s = tclk;
-			cnt = reload - tclk_s + 1;
-			via->timer1_m1 = false;
-		} else if (cnt < tclk) {
-			if (via->timer_running[0]) {
-				ifr |= 0x40;
-				via->pb7_output ^= true;
-				if (!(acr & 0x40)) via->timer_running[0] = false;
-			}
-			if (tclk - cnt == 1) {
-				// special, -1 state
-				cnt = 0xffff;
-				via->timer1_m1 = true;
-				tclk_s = 1;
-			} else {
-				reload = (((uint32_t)via->registers[7] << 8) | via->registers[6]);
-				tclk_s = cnt + reload + 2;
-				if (tclk < tclk_s) tclk_s = tclk;
-				cnt += reload - tclk_s + 2;
-			}
-		} else {
-			cnt -= tclk;
-			break;
-		}
-		tclk -= tclk_s;
+	if (via->timer_loaded[0]) { // eat a cycle between loading and first decrement
+		via->timer_loaded[0] = false;
+		via->timer_running[0] = true;
+		tclk--;
 	}
-	via->timer_count[0] = (unsigned)cnt;
+	if (cnt > 0 && cnt <= tclk) { // timer rolled over
+		// Ignoring pb7 pulse setting (acr & 0x80)
+		if (via->timer_running[0]) {
+			ifr |= 0x40; // Set Timer 1 interrupt
+			via->timer_running[0] = acr & 0x40; // still running if bit 6 is high (continuous mode)
+		}
+		// if bit 6 is low, it's one-shot, so turn it back off
+		if (acr & 0x40) { // continuous timer
+			// reload from latches
+			via->timer_count[0] = (uint16_t)via->registers[6] | ((uint16_t)via->registers[7] << 8);
+		} else {
+			// one-shot, no longer running
+			// and the timer value just rolls to 0, no reset
+			via->timer_count[0] = 0;
+		}
+		tclk -= cnt;
+	}
+	via->timer_count[0] -= tclk;
 
 	cnt = via->timer_count[1];
-	tclk = (acr & 0x20) ? via->pb6_pulse_counts : clocks;
-	via->pb6_pulse_counts = 0;
+	// ignore pb6 pulse mode
+	tclk = clocks;
+	if (via->timer_loaded[1]) {
+		tclk--;
+		via->timer_loaded[1] = false;
+		via->timer_running[1] = true;
+	}
 	if (cnt < tclk) {
 		if (via->timer_running[1]) {
 			ifr |= 0x20;
 			via->timer_running[1] = false;
 		}
-		via->timer_count[1] = 0x10000 + cnt - tclk;
-	} else {
-		via->timer_count[1] -= tclk;
 	}
+	via->timer_count[1] -= tclk;
 
 	// TODO Cxx pin and shift register handling
 	
