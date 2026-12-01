@@ -916,6 +916,7 @@ static void mvn() {
     if (--regs.c != 0xFFFF) {
         regs.pc -= 3;
     }
+    opticks += 2; // 2 cycles between read/write
 }
 
 static void mvp() {
@@ -931,6 +932,7 @@ static void mvp() {
     if (--regs.c != 0xFFFF) {
         regs.pc -= 3;
     }
+    opticks += 2; // 2 cycles between read/write
 }
 
 static void wdm() {
