@@ -21,17 +21,11 @@
 #define CB1 (1 << 2)
 #define CB2 (1 << 3)
 
-enum TIMER_LOAD {
-	TM_DECR,   // decrement
-	TM_LOADED, // just loaded manually
-	TM_RELOAD, // load on next cycle
-};
-
 typedef struct {
 	uint16_t timer_count[2];
 	uint8_t registers[15];
 	bool timer_running[2];
-	enum TIMER_LOAD timer_load[2];
+	bool timer_loaded[2];
 	uint8_t cacb;
 } via_t;
 
@@ -126,14 +120,18 @@ via_write(via_t *via, uint8_t reg, uint8_t value)
 			via->registers[13] &= ~0x40;
 			via->registers[7] = value;
 			if (reg == 5) {
-				via->timer_count[0] = ((unsigned)value << 8) | via->registers[6];
-				via->timer_load[0] = TM_LOADED;
+				// the counter load will be redone in the next via_step, but do
+				// it here so it's properly observable in the debugger
+				via->timer_count[0] = (uint16_t)via->registers[6] | ((uint16_t)value << 8);
+				via->timer_loaded[0] = true;
+				via->timer_running[0] = true;
 			}
 			break;
 		case 9: // T2H
 			via->registers[13] &= ~0x20;
-			via->timer_count[1] = ((unsigned)value << 8) | via->registers[8];
-			via->timer_load[1] = TM_LOADED;
+			via->timer_count[1] = (uint16_t)via->registers[8] | ((uint16_t)value << 8);
+			via->timer_loaded[1] = true;
+			via->timer_running[1] = true;
 			break;
 		case 10: // SR
 			via->registers[13] &= ~0x04;
@@ -175,35 +173,30 @@ via_step(via_t *via, unsigned clocks)
 	// counter always update even if it's not "running"
 	cnt = via->timer_count[0];
 	tclk = clocks;
-	if (via->timer_load[0] == TM_LOADED) {
-		tclk--;
-		via->timer_load[0] = TM_DECR;
-		via->timer_running[0] = true;
-	}
-	else if (via->timer_load[0] == TM_RELOAD) {
-		cnt = (uint16_t)via->registers[6] | ((uint16_t)via->registers[7] << 8);
-		tclk--;
-		via->timer_load[0] = TM_DECR;
-	}
 	while (tclk > 0) {
-		if (cnt < tclk) {
-			if (via->timer_running[0]) {
-				ifr |= 0x40;
-				via->timer_running[0] = acr & 0x40;
-			}
-			tclk -= cnt + 1;
-			if (tclk == 0) {
-				cnt = 0xffff;
-				via->timer_load[0] = TM_RELOAD;
-			}
-			else {
-				cnt = (uint16_t)via->registers[6] | ((uint16_t)via->registers[7] << 8);
-				tclk--;
-			}
+		bool irq = false;
+		if (via->timer_loaded[0]) {
+			// Timer 1 was just loaded manually, or needs to be automatically reloaded
+			via->timer_loaded[0] = false;
+			cnt = (uint16_t)via->registers[6] | ((uint16_t)via->registers[7] << 8);
+			tclk--; // load takes a cycle (even when the last cycle was a manual load)
+		} else if (cnt < tclk) {
+			irq = (cnt > 0); // irq fired last cycle if cnt == 0
+			tclk -= cnt + 1; // consume enough cycles to roll over to 0xffff
+			cnt = 0xffff; // 0xffff is observable for one cycle before reload
+			via->timer_loaded[0] = true; // mark for reload next cycle
+			// NB Timer 1 always reloads from the latch, even in one-shot
+			// mode. one-shot vs continuous only changes the interrupt frequency
 		}
 		else {
+			// this step does not pass 0
 			cnt -= tclk;
 			tclk = 0;
+			irq = (cnt == 0);
+		}
+		if (irq && via->timer_running[0]) {
+			ifr |= 0x40; // set timer 1 interrupt flag
+			via->timer_running[0] = acr & 0x40; // still running if bit 6 is high (continuous mode)
 		}
 	}
 	via->timer_count[0] = cnt;
@@ -211,18 +204,18 @@ via_step(via_t *via, unsigned clocks)
 	cnt = via->timer_count[1];
 	// ignore pb6 pulse mode
 	tclk = clocks;
-	if (via->timer_load[1] == TM_LOADED) {
-		via->timer_load[1] = TM_DECR;
-		via->timer_running[1] = true;
-		tclk--;
+	if (via->timer_loaded[1]) {
+		// Timer 2 was just manually loaded
+		via->timer_loaded[1] = false;
+		tclk--; // loaded value persists one cycle
 	}
-	if (via->timer_running[1] && cnt < tclk) {
-		ifr |= 0x20;
-		via->timer_running[1] = false;
+	if (via->timer_running[1] && cnt <= tclk) {
+		ifr |= 0x20; // set timer 2 interrupt flag
+		via->timer_running[1] = false; // timer 2 is one shot only
 	}
+	// Timer 2 always continues past 0xffff
 	cnt -= tclk;
 	via->timer_count[1] = cnt;
-	via->timer_load[1] = via->timer_load[1];
 
 	// TODO Cxx pin and shift register handling
 	
