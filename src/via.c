@@ -174,12 +174,12 @@ via_step(via_t *via, unsigned clocks)
 	uint16_t cnt, tclk;
 	// counter always update even if it's not "running"
 	cnt = via->timer_count[0];
-	enum TIMER_LOAD tm_load = via->timer_load[0];
 	tclk = clocks;
 	while (tclk > 0) {
 		if (via->timer_load[0] == TM_LOADED) {
 			tclk--;
 			via->timer_load[0] = TM_DECR;
+			via->timer_running[0] = true;
 		}
 		else if (via->timer_load[0] == TM_RELOAD) {
 			cnt = (uint16_t)via->registers[6] | ((uint16_t)via->registers[7] << 8);
@@ -210,9 +210,9 @@ via_step(via_t *via, unsigned clocks)
 	cnt = via->timer_count[1];
 	// ignore pb6 pulse mode
 	tclk = clocks;
-	tm_load = via->timer_load[1];
-	if (tm_load == TM_LOADED) {
-		tm_load = TM_DECR;
+	if (via->timer_load[1] == TM_LOADED) {
+		via->timer_load[1] = TM_DECR;
+		via->timer_running[1] = true;
 		tclk--;
 	}
 	if (via->timer_running[1] && cnt < tclk) {
@@ -221,7 +221,7 @@ via_step(via_t *via, unsigned clocks)
 	}
 	cnt -= tclk;
 	via->timer_count[1] = cnt;
-	via->timer_load[1] = tm_load;
+	via->timer_load[1] = via->timer_load[1];
 
 	// TODO Cxx pin and shift register handling
 	
