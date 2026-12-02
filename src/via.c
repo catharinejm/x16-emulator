@@ -181,11 +181,11 @@ via_step(via_t *via, unsigned clocks)
 			cnt = (uint16_t)via->registers[6] | ((uint16_t)via->registers[7] << 8);
 			tclk--; // load takes a cycle (even when the last cycle was a manual load)
 
-			// if the reload value is smaller than the number of ticks, we can fast forward
-			if (tclk >= cnt) {
+			// if the number of ticks is at least one full wrap around, we can fast forward
+			if (tclk > cnt + 1) {
 				irq = true;
 				// cnt + 2 cycles is count down to 0, then 0xffff, then another reload
-				if (tclk > cnt + 1) tclk %= cnt + 2;
+				tclk %= cnt + 2;
 			}
 		}
 		if (cnt < tclk) {
