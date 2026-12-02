@@ -21,11 +21,17 @@
 #define CB1 (1 << 2)
 #define CB2 (1 << 3)
 
+enum TIMER_LOAD {
+	TM_DECR,   // decrement
+	TM_LOADED, // just loaded manually
+	TM_RELOAD, // load on next cycle
+};
+
 typedef struct {
 	uint16_t timer_count[2];
 	uint8_t registers[15];
 	bool timer_running[2];
-	bool timer_loaded[2];
+	enum TIMER_LOAD timer_load[2];
 	uint8_t cacb;
 } via_t;
 
@@ -121,13 +127,13 @@ via_write(via_t *via, uint8_t reg, uint8_t value)
 			via->registers[7] = value;
 			if (reg == 5) {
 				via->timer_count[0] = ((unsigned)value << 8) | via->registers[6];
-				via->timer_loaded[0] = true;
+				via->timer_load[0] = TM_LOADED;
 			}
 			break;
 		case 9: // T2H
 			via->registers[13] &= ~0x20;
 			via->timer_count[1] = ((unsigned)value << 8) | via->registers[8];
-			via->timer_loaded[1] = true;
+			via->timer_load[1] = TM_LOADED;
 			break;
 		case 10: // SR
 			via->registers[13] &= ~0x04;
@@ -168,46 +174,54 @@ via_step(via_t *via, unsigned clocks)
 	uint16_t cnt, tclk;
 	// counter always update even if it's not "running"
 	cnt = via->timer_count[0];
+	enum TIMER_LOAD tm_load = via->timer_load[0];
 	tclk = clocks;
-	if (via->timer_loaded[0]) { // eat a cycle between loading and first decrement
-		via->timer_loaded[0] = false;
-		via->timer_running[0] = true;
-		tclk--;
-	}
-	if (cnt > 0 && cnt <= tclk) { // timer rolled over
-		// Ignoring pb7 pulse setting (acr & 0x80)
-		if (via->timer_running[0]) {
-			ifr |= 0x40; // Set Timer 1 interrupt
-			via->timer_running[0] = acr & 0x40; // still running if bit 6 is high (continuous mode)
+	while (tclk > 0) {
+		if (via->timer_load[0] == TM_LOADED) {
+			tclk--;
+			via->timer_load[0] = TM_DECR;
 		}
-		// if bit 6 is low, it's one-shot, so turn it back off
-		if (acr & 0x40) { // continuous timer
-			// reload from latches
-			via->timer_count[0] = (uint16_t)via->registers[6] | ((uint16_t)via->registers[7] << 8);
-		} else {
-			// one-shot, no longer running
-			// and the timer value just rolls to 0, no reset
-			via->timer_count[0] = 0;
+		else if (via->timer_load[0] == TM_RELOAD) {
+			cnt = (uint16_t)via->registers[6] | ((uint16_t)via->registers[7] << 8);
+			tclk--;
+			via->timer_load[0] = TM_DECR;
 		}
-		tclk -= cnt;
+		else if (cnt < tclk) {
+			if (via->timer_running[0]) {
+				ifr |= 0x40;
+				via->timer_running[0] = acr & 0x40;
+			}
+			tclk -= cnt + 1;
+			if (tclk == 0) {
+				cnt = 0xffff;
+				via->timer_load[0] = TM_RELOAD;
+			}
+			else {
+				cnt = (uint16_t)via->registers[6] | ((uint16_t)via->registers[7] << 8);
+			}
+		}
+		else {
+			cnt -= tclk;
+			tclk = 0;
+		}
 	}
-	via->timer_count[0] -= tclk;
+	via->timer_count[0] = cnt;
 
 	cnt = via->timer_count[1];
 	// ignore pb6 pulse mode
 	tclk = clocks;
-	if (via->timer_loaded[1]) {
+	tm_load = via->timer_load[1];
+	if (tm_load == TM_LOADED) {
+		tm_load = TM_DECR;
 		tclk--;
-		via->timer_loaded[1] = false;
-		via->timer_running[1] = true;
 	}
-	if (cnt < tclk) {
-		if (via->timer_running[1]) {
-			ifr |= 0x20;
-			via->timer_running[1] = false;
-		}
+	if (via->timer_running[1] && cnt < tclk) {
+		ifr |= 0x20;
+		via->timer_running[1] = false;
 	}
-	via->timer_count[1] -= tclk;
+	cnt -= tclk;
+	via->timer_count[1] = cnt;
+	via->timer_load[1] = tm_load;
 
 	// TODO Cxx pin and shift register handling
 	
