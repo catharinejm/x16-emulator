@@ -198,6 +198,7 @@ via_step(via_t *via, unsigned clocks)
 			}
 			else {
 				cnt = (uint16_t)via->registers[6] | ((uint16_t)via->registers[7] << 8);
+				tclk--;
 			}
 		}
 		else {
