@@ -159,7 +159,7 @@ via_step(via_t *via, unsigned clocks)
 {
 	if (clocks == 0) return;
 
-	// don't permit a single step to wrap
+	// no steps larger than 16-bits
 	while (clocks > 0xffff) {
 		via_step(via, 0xffff);
 		clocks -= 0xffff;
@@ -175,18 +175,18 @@ via_step(via_t *via, unsigned clocks)
 	// counter always update even if it's not "running"
 	cnt = via->timer_count[0];
 	tclk = clocks;
+	if (via->timer_load[0] == TM_LOADED) {
+		tclk--;
+		via->timer_load[0] = TM_DECR;
+		via->timer_running[0] = true;
+	}
+	else if (via->timer_load[0] == TM_RELOAD) {
+		cnt = (uint16_t)via->registers[6] | ((uint16_t)via->registers[7] << 8);
+		tclk--;
+		via->timer_load[0] = TM_DECR;
+	}
 	while (tclk > 0) {
-		if (via->timer_load[0] == TM_LOADED) {
-			tclk--;
-			via->timer_load[0] = TM_DECR;
-			via->timer_running[0] = true;
-		}
-		else if (via->timer_load[0] == TM_RELOAD) {
-			cnt = (uint16_t)via->registers[6] | ((uint16_t)via->registers[7] << 8);
-			tclk--;
-			via->timer_load[0] = TM_DECR;
-		}
-		else if (cnt < tclk) {
+		if (cnt < tclk) {
 			if (via->timer_running[0]) {
 				ifr |= 0x40;
 				via->timer_running[0] = acr & 0x40;
