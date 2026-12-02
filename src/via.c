@@ -182,9 +182,11 @@ via_step(via_t *via, unsigned clocks)
 			tclk--; // load takes a cycle (even when the last cycle was a manual load)
 
 			// if the reload value is smaller than the number of ticks, we can fast forward
-			irq = (tclk >= cnt); // irq will fire if cnt would hit or pass 0
-			// for each time tclk would wrap the counter, deduct the count + 1 cyc for 0xffff + 1 cyc for reload
-			while (tclk > cnt + 1) tclk -= cnt + 2;
+			if (tclk >= cnt) {
+				irq = true;
+				// cnt + 2 cycles is count down to 0, then 0xffff, then another reload
+				if (tclk > cnt + 1) tclk %= cnt + 2;
+			}
 		}
 		if (cnt < tclk) {
 			irq = (cnt > 0); // irq fired last cycle if cnt == 0
