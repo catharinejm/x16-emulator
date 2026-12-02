@@ -177,18 +177,24 @@ via_step(via_t *via, unsigned clocks)
 		bool irq = false;
 		if (via->timer_loaded[0]) {
 			// Timer 1 was just loaded manually, or needs to be automatically reloaded
-			via->timer_loaded[0] = false;
-			cnt = (uint16_t)via->registers[6] | ((uint16_t)via->registers[7] << 8);
+
+			uint16_t reload = (uint16_t)via->registers[6] | ((uint16_t)via->registers[7] << 8);
 			tclk--; // load takes a cycle (even when the last cycle was a manual load)
 
-			// if the number of ticks is at least one full wrap around, we can fast forward
-			if (tclk > cnt + 1) {
-				irq = true;
-				// cnt + 2 cycles is count down to 0, then 0xffff, then another reload
-				tclk %= cnt + 2;
-			}
+			// enough ticks left to hit 0
+			irq = (tclk >= reload);
+
+			// if the remaining number of ticks is at least one full wrap around, we can fast forward.
+			// reload + 2 cycles is enough to count down to 0, then 0xffff, then another reload
+			tclk %= reload + 2;
+
+			// if tclk <= reload we won't roll over to 0xffff, so clear the timer loaded
+			// flag. Otherwise, leave it set because the next cycle will be the next reload.
+			if (tclk <= reload) via->timer_loaded[0] = false;
+			cnt = reload - tclk;
+			tclk = 0;
 		}
-		if (cnt < tclk) {
+		else if (cnt < tclk) {
 			irq = (cnt > 0); // irq fired last cycle if cnt == 0
 			tclk -= cnt + 1; // consume enough cycles to roll over to 0xffff
 			cnt = 0xffff; // 0xffff is observable for one cycle before reload
