@@ -1611,7 +1611,10 @@ void emulator_step_peripherals(uint32_t base_clocks, uint32_t microstep) {
 
 	// base_clocks and already_stepped_to may roll over; be cautions with comparisons
 	if (already_stepped_to - base_clocks > microstep) {
-		fprintf(stderr, "ERROR: stepped too far ahead\n");
+		char bank[3] = "--";
+		if (regs.pc >= 0xc000) snprintf(bank, sizeof(bank), "%02hhX", memory_get_rom_bank());
+		else if (regs.pc >= 0xa000) snprintf(bank, sizeof(bank), "%02hhX", memory_get_ram_bank());
+		fprintf(stderr, "ERROR: stepped too far ahead: PC=%s:%04hX, stepped_to: %d, base_clocks: %d, microstep: %d\n", bank, regs.pc, already_stepped_to, base_clocks, microstep);
 	}
 	else if (already_stepped_to != step_to) {
 		uint32_t clocks = step_to - already_stepped_to;
