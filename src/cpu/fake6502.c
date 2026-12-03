@@ -263,7 +263,7 @@ static void real_step6502() {
     if (penaltyn && !regs.e) clockticks6502++;
     if (penaltye && regs.e) clockticks6502++;
     if (penaltyd) clockticks6502 ++;
-    if (regs.is65c816 && penaltybcd) clockticks6502++;
+    if (!regs.is65c816 && penaltybcd) clockticks6502++;
     clockticks6502 += penaltyb;
     clockticks6502 += penaltyio;
 
