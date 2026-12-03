@@ -320,6 +320,7 @@ via1_read(uint8_t reg, bool debug)
 void
 via1_write(uint8_t reg, uint8_t value)
 {
+	if (reg == 11) printf("VIA#1 ACR write: %08b\n", value);
 	via_write(&via[0], reg, value);
 	if (reg == 0 || reg == 2) {
 		// PB
