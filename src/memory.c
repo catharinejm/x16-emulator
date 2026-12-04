@@ -224,7 +224,7 @@ real_read6502(uint16_t address, uint8_t bank, bool debugOn, int16_t x16Bank)
 			penaltyio = 3;
 			opticks += 3;
 		}
-		emulator_step_peripherals(clockticks6502, opticks);
+		if (!debugOn) emulator_step_peripherals(clockticks6502, opticks);
 		if (address >= 0x9f00 && address < 0x9f10) {
 			return via1_read(address & 0xf, debugOn);
 		} else if (has_via2 && (address >= 0x9f10 && address < 0x9f20)) {
