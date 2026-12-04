@@ -141,6 +141,8 @@ static const uint32_t *ticktable;
 // static const char *mnemtable[256] = mnemtable_c816;
 #define mnemtable mnemtable_c816
 
+bool is_RMW(uint8_t opcode);
+
 #include "support.h"
 #include "modes.h"
 
@@ -193,11 +195,12 @@ static void putvalue(uint16_t saveval, bool use16Bit);
 #include "65c02.h"
 #include "tables.h"
 
-#define is_RMW() \
-    (optable[opcode] == asl || optable[opcode] == dec || \
-     optable[opcode] == inc || optable[opcode] == lsr || \
-     optable[opcode] == rol || optable[opcode] == ror || \
-     optable[opcode] == trb || optable[opcode] == tsb)
+bool is_RMW(uint8_t opcode) {
+    return (optable[opcode] == asl || optable[opcode] == dec || 
+            optable[opcode] == inc || optable[opcode] == lsr ||
+            optable[opcode] == rol || optable[opcode] == ror ||
+            optable[opcode] == trb || optable[opcode] == tsb);
+}
 
 static void putvalue(uint16_t saveval, bool use16Bit) {
     if (addrtable[opcode] == acc) {
@@ -207,7 +210,7 @@ static void putvalue(uint16_t saveval, bool use16Bit) {
             regs.a = (uint8_t)(saveval & 0x00FF);
         }
     } else if (use16Bit) {
-        if (is_RMW()) {
+        if (is_RMW(opcode)) {
             // 16-bit RMW instructions write the HIGH byte first
             write6502(ea + 1, wrappedBankByte(ea), saveval >> 8);
             write6502(ea, bank_byte(ea), (saveval & 0x00FF));
