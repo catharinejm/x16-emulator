@@ -73,7 +73,10 @@ static void adc() {
             uint8_t ovresult = (tmp & 0x0F) | (tmpov & 0xF0);
             overflowcalc8((uint16_t)ovresult, (uint16_t)regs.a, value);
         }
-        penaltybcd = 1;
+        if (!regs.is65c816) {
+            penaltybcd = 1;
+            opticks++;
+        }
     } else {
         if (memory_16bit()) {
             value = getvalue(1);
@@ -108,6 +111,7 @@ static void and() {
 }
 
 static void asl() {
+    if (regs.is65c816) penaltyop = 1;
     if (addrtable[opcode] != acc) penaltym = 2;
     value = getvalue(memory_16bit());
     result = value << 1;
@@ -172,7 +176,7 @@ static void bpl() {
 
 static void brk() {
     penaltyn = 1;
-    regs.pc++;
+    (void)read6502(regs.pc++, regs.k); // Read and discard signature byte
 
     interrupt6502(INT_BRK);
 }
@@ -230,7 +234,7 @@ static void cmp() {
 
 static void cop() {
     penaltyn = 1;
-    regs.pc++;
+    (void)read6502(regs.pc++, regs.k); // Read and discard signature byte
 
     interrupt6502(INT_COP);
 }
@@ -276,6 +280,7 @@ static void cpy() {
 }
 
 static void dec() {
+    if (regs.is65c816) penaltyop = 1;
     if (addrtable[opcode] != acc) penaltym = 2;
     value = getvalue(memory_16bit());
     result = value - 1;
@@ -325,6 +330,7 @@ static void eor() {
 }
 
 static void inc() {
+    if (regs.is65c816) penaltyop = 1;
     if (addrtable[opcode] != acc) penaltym = 2;
     value = getvalue(memory_16bit());
     result = value + 1;
@@ -456,6 +462,7 @@ static void ldy() {
 }
 
 static void lsr() {
+    if (regs.is65c816) penaltyop = 1;
     if (addrtable[opcode] != acc) penaltym = 2;
     value = getvalue(memory_16bit());
     result = value >> 1;
@@ -478,6 +485,7 @@ static void nop() {
         case 0xDC:
         case 0xFC:
             penaltyop = 1;
+            opticks++;
             break;
     }
 }
@@ -580,6 +588,7 @@ static void rep() {
 }
 
 static void rol() {
+    if (regs.is65c816) penaltyop = 1;
     if (addrtable[opcode] != acc) penaltym = 2;
     value = getvalue(memory_16bit());
     result = (value << 1) | (regs.status & FLAG_CARRY);
@@ -593,6 +602,7 @@ static void rol() {
 }
 
 static void ror() {
+    if (regs.is65c816) penaltyop = 1;
     if (addrtable[opcode] != acc) penaltym = 2;
     value = getvalue(memory_16bit());
     result = (value >> 1) | ((regs.status & FLAG_CARRY) << (memory_16bit() ? 15 : 7));
@@ -712,7 +722,10 @@ static void sbc() {
             overflowcalc8((uint16_t)ovresult, (uint16_t)regs.a, value ^ 0xFF);
         }
 
-        penaltybcd = 1;
+        if (!regs.is65c816) {
+            penaltybcd = 1;
+            opticks++;
+        }
     } else {
         if (memory_16bit()) {
             value = getvalue(1) ^ 0xFFFF;
@@ -936,6 +949,7 @@ static void mvp() {
 }
 
 static void wdm() {
+    (void)read6502(regs.pc++, regs.k); // read and discard "argument" byte
 }
 
 static void xba() {

@@ -16,8 +16,8 @@ static void imp() { //implied
     opticks++;
 }
 
-static void imp8() { // brk / cop
-    opticks++;
+static void imp8() { // brk / cop / wdm
+    // opticks is incremented by reading the signature byte
 }
 
 static void acc() { //accumulator
@@ -122,8 +122,12 @@ static void absx() { //absolute,X
     startpage = ea & 0xFF00;
     ea = mask_long_addr(ea + regs.x);
 
-    if (index_16bit() || startpage != (ea & 0xFF00)) { //one cycle penlty for page-crossing or 16-bit index on some opcodes
+    if (is_RMW(opcode)) {
+        penaltyaddr = 1; // RMW instructions always take an extra cycle on 65816, but don't care about page crossing
+        if (regs.is65c816) opticks++;
+    } else if (index_16bit() || startpage != (ea & 0xFF00)) { //one cycle penalty for page-crossing or 16-bit index on some opcodes
         penaltyaddr = 1;
+        opticks++;
     }
 
     regs.pc += 2;
