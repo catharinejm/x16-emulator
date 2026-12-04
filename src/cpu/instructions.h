@@ -477,6 +477,9 @@ static void lsr() {
 }
 
 static void nop() {
+    if (addrtable[opcode] == imm8) {
+        (void)getvalue(0); // read and discard immediate
+    }
     switch (opcode) {
         case 0x1C:
         case 0x3C:
