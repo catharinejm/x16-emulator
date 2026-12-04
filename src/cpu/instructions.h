@@ -111,7 +111,8 @@ static void and() {
 }
 
 static void asl() {
-    if (regs.is65c816) penaltyop = 1;
+    penaltyop = 1;
+    if (penaltyaddr) opticks++;
     if (addrtable[opcode] != acc) penaltym = 2;
     value = getvalue(memory_16bit());
     result = value << 1;
@@ -280,7 +281,8 @@ static void cpy() {
 }
 
 static void dec() {
-    if (regs.is65c816) penaltyop = 1;
+    penaltyop = 1;
+    if (penaltyaddr) opticks++;
     if (addrtable[opcode] != acc) penaltym = 2;
     value = getvalue(memory_16bit());
     result = value - 1;
@@ -330,7 +332,8 @@ static void eor() {
 }
 
 static void inc() {
-    if (regs.is65c816) penaltyop = 1;
+    penaltyop = 1;
+    if (penaltyaddr) opticks++;
     if (addrtable[opcode] != acc) penaltym = 2;
     value = getvalue(memory_16bit());
     result = value + 1;
@@ -462,7 +465,8 @@ static void ldy() {
 }
 
 static void lsr() {
-    if (regs.is65c816) penaltyop = 1;
+    penaltyop = 1;
+    if (penaltyaddr) opticks++;
     if (addrtable[opcode] != acc) penaltym = 2;
     value = getvalue(memory_16bit());
     result = value >> 1;
@@ -591,7 +595,8 @@ static void rep() {
 }
 
 static void rol() {
-    if (regs.is65c816) penaltyop = 1;
+    penaltyop = 1;
+    if (penaltyaddr) opticks++;
     if (addrtable[opcode] != acc) penaltym = 2;
     value = getvalue(memory_16bit());
     result = (value << 1) | (regs.status & FLAG_CARRY);
@@ -605,7 +610,8 @@ static void rol() {
 }
 
 static void ror() {
-    if (regs.is65c816) penaltyop = 1;
+    penaltyop = 1;
+    if (penaltyaddr) opticks++;
     if (addrtable[opcode] != acc) penaltym = 2;
     value = getvalue(memory_16bit());
     result = (value >> 1) | ((regs.status & FLAG_CARRY) << (memory_16bit() ? 15 : 7));

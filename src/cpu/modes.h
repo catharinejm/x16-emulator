@@ -122,10 +122,10 @@ static void absx() { //absolute,X
     startpage = ea & 0xFF00;
     ea = mask_long_addr(ea + regs.x);
 
-    if (is_RMW(opcode)) {
-        penaltyaddr = 1; // RMW instructions always take an extra cycle on 65816, but don't care about page crossing
-        if (regs.is65c816) opticks++;
-    } else if (index_16bit() || startpage != (ea & 0xFF00)) { //one cycle penalty for page-crossing or 16-bit index on some opcodes
+    if (regs.is65c816 && is_RMW(opcode)) {
+        penaltyaddr = 1;
+    }
+    else if (index_16bit() || startpage != (ea & 0xFF00)) { //one cycle penalty for page-crossing or 16-bit index on some opcodes
         penaltyaddr = 1;
     }
 
