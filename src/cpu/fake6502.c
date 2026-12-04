@@ -318,8 +318,7 @@ void step6502() {
 		return;
 	}
 
-    uint8_t start_P = regs.status;
-    bool start_E = regs.e;
+    struct regs start_regs = regs;
     uint8_t start_rom_bank = memory_get_rom_bank();
     uint8_t start_ram_bank = memory_get_ram_bank();
     opcode_addr = regs.pc;
@@ -335,7 +334,9 @@ void step6502() {
         char bank[3] = "--";
         if (opcode_addr >= 0xc000) snprintf(bank, 3, "%02hhX", start_rom_bank);
         else if (opcode_addr >= 0xa000) snprintf(bank, 3, "%02hhX", start_ram_bank);
-        fprintf(stderr, "tick mismatch! %s:%04hX: (P=%08b E=%d) %.3s (%02hhX) opticks = %d, computed = %d\n", bank, opcode_addr, start_P, start_E, mnemtable[opcode], opcode, opticks, clockticks6502 - start_ticks);
+        fprintf(stderr, "tick mismatch! %s:%04hX: (P=%08b E=%d X=%02hhX Y=%04hX, ea=%04hX) %.3s (%04hX) opticks = %d, computed = %d\n",
+                bank, opcode_addr, start_regs.status, start_regs.e, start_regs.x, start_regs.y, (uint16_t)ea,
+                mnemtable[opcode], opcode, opticks, clockticks6502 - start_ticks);
         // fprintf(stderr, "\tpenaltyop: %d, penaltyaddr: %d, penaltym: %d, penaltyx: %d, penaltyn: %d, penaltye: %d\n", penaltyop, penaltyaddr, penaltym, penaltyx, penaltyn, penaltye);
     }
 }
