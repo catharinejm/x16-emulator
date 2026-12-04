@@ -1400,35 +1400,11 @@ set_kernal_status(uint8_t s)
 	return true;
 }
 
-bool
-handle_ieee_intercept()
+static bool handling_ieee_intercept = false;
+
+static bool
+real_handle_ieee_intercept()
 {
-	if (no_ieee_intercept) {
-		return false;
-	}
-
-	if (regs.pc < 0xFEA8 || (is_gen2 && regs.k != 0) || !is_kernal()) {
-		return false;
-	}
-
-	if (has_serial) {
-		// if we do bit-level serial bus emulation, we don't
-		// do high-level KERNAL IEEE API interception
-		return false;
-	}
-
-	if (sdcard_attached && !prg_file && !using_hostfs) {
-		// if should emulate an SD card (and don't need to
-		// hack a PRG into RAM), we skip HostFS if it uses unit 8
-		return false;
-	}
-
-	if (sdcard_attached && prg_file && prg_finished_loading && !using_hostfs) {
-		// also skip if we should do SD card and we're done
-		// with the PRG hack if HostFS uses unit 8
-		return false;
-	}
-
 	uint64_t base_ticks = SDL_GetPerformanceCounter();
 
 	static int count_unlistn = 0;
@@ -1575,7 +1551,6 @@ handle_ieee_intercept()
 		uint64_t perf_diff = SDL_GetPerformanceCounter() - base_ticks;
 		uint32_t missed_ticks = (uint64_t)(perf_diff * 1000000ULL * MHZ) / SDL_GetPerformanceFrequency();
 		clockticks6502 += missed_ticks;
-		opticks += missed_ticks;
 		if (s >= 0) {
 			if (!set_kernal_status(s)) {
 				printf("Warning: Could not set STATUS!\n");
@@ -1587,6 +1562,41 @@ handle_ieee_intercept()
 		increment_wrap_at_page_boundary(&regs.sp);
 		regs.pc = ((debug_read6502(regs.sp, 0, USE_CURRENT_X16_BANK) << 8) | low) + 1;
 	}
+	return handled;
+}
+
+bool
+handle_ieee_intercept()
+{
+	if (no_ieee_intercept) {
+		return false;
+	}
+
+	if (regs.pc < 0xFEA8 || (is_gen2 && regs.k != 0) || !is_kernal()) {
+		return false;
+	}
+
+	if (has_serial) {
+		// if we do bit-level serial bus emulation, we don't
+		// do high-level KERNAL IEEE API interception
+		return false;
+	}
+
+	if (sdcard_attached && !prg_file && !using_hostfs) {
+		// if should emulate an SD card (and don't need to
+		// hack a PRG into RAM), we skip HostFS if it uses unit 8
+		return false;
+	}
+
+	if (sdcard_attached && prg_file && prg_finished_loading && !using_hostfs) {
+		// also skip if we should do SD card and we're done
+		// with the PRG hack if HostFS uses unit 8
+		return false;
+	}
+
+	handling_ieee_intercept = true;
+	bool handled = real_handle_ieee_intercept();
+	handling_ieee_intercept = false;
 	return handled;
 }
 
@@ -1602,6 +1612,9 @@ void emulator_step_peripherals(uint32_t base_clocks, uint32_t microstep) {
 	// not, use uint32_t here as well and just be careful.
 	static uint32_t already_stepped_to = 0;
 
+	// Don't step while handling a hostfs intercept or the cycle counts get messed up
+	if (handling_ieee_intercept) return;
+
 	// If microstep is > INT_MAX then we can't do the comparisons below
 	while (microstep > (uint32_t)INT_MAX) {
 		emulator_step_peripherals(base_clocks, INT_MAX);
@@ -1615,7 +1628,8 @@ void emulator_step_peripherals(uint32_t base_clocks, uint32_t microstep) {
 		char bank[3] = "--";
 		if (regs.pc >= 0xc000) snprintf(bank, sizeof(bank), "%02hhX", memory_get_rom_bank());
 		else if (regs.pc >= 0xa000) snprintf(bank, sizeof(bank), "%02hhX", memory_get_ram_bank());
-		fprintf(stderr, "ERROR: stepped too far ahead: PC=%s:%04hX, stepped_to: %d, base_clocks: %d, microstep: %d\n", bank, regs.pc, already_stepped_to, base_clocks, microstep);
+		fprintf(stderr, "ERROR: stepped too far ahead: PC=%s:%04hX, stepped_to: %d, base_clocks: %d, microstep: %d\n",
+				bank, regs.pc, already_stepped_to, base_clocks, microstep);
 	}
 	else if (already_stepped_to != step_to) {
 		uint32_t clocks = step_to - already_stepped_to;
@@ -1771,6 +1785,7 @@ emulator_loop(void *param)
 #endif
 
 		if (handle_ieee_intercept()) {
+			emulator_step_peripherals(old_clockticks6502, clockticks6502 - old_clockticks6502);
 			continue;
 		}
 
