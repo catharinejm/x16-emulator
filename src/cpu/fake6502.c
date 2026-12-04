@@ -220,14 +220,21 @@ static void putvalue(uint16_t saveval, bool use16Bit) {
     }
 }
 
-void nmi6502() {
+static void hardware_interrupt(enum InterruptType vector) {
+    opticks = 2; // 2 IO cycles before handling begins
     interrupt6502(INT_NMI);
+    clockticks6502 += 7; // consumed by CPU to process interrupt
+    if (!regs.e) clockticks6502++;
     waiting = 0;
+}
+
+void nmi6502() {
+    hardware_interrupt(INT_NMI);
 }
 
 void irq6502() {
     if (!(regs.status & FLAG_INTERRUPT)) {
-        interrupt6502(INT_IRQ);
+        hardware_interrupt(INT_IRQ);
     }
     waiting = 0;
 }

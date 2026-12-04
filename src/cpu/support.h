@@ -200,8 +200,6 @@ void interrupt6502(enum InterruptType vector) {
     uint16_t new_pc = (uint16_t) read6502(vector_address, 0);
     new_pc |= (uint16_t) read6502(vector_address + 1, 0) << 8;
     regs.pc = new_pc;
-
-    clockticks6502 += 7; // consumed by CPU to process interrupt
 }
 
 static uint32_t addr_with_db(uint16_t addr) {
