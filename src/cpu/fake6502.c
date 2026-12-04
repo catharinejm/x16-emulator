@@ -225,7 +225,7 @@ static void putvalue(uint16_t saveval, bool use16Bit) {
 
 static void hardware_interrupt(enum InterruptType vector) {
     opticks = 2; // 2 IO cycles before handling begins
-    interrupt6502(INT_NMI);
+    interrupt6502(vector);
     clockticks6502 += 7; // consumed by CPU to process interrupt
     if (!regs.e) clockticks6502++;
     waiting = 0;
