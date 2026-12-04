@@ -1575,6 +1575,7 @@ handle_ieee_intercept()
 		uint64_t perf_diff = SDL_GetPerformanceCounter() - base_ticks;
 		uint32_t missed_ticks = (uint64_t)(perf_diff * 1000000ULL * MHZ) / SDL_GetPerformanceFrequency();
 		clockticks6502 += missed_ticks;
+		opticks += missed_ticks;
 		if (s >= 0) {
 			if (!set_kernal_status(s)) {
 				printf("Warning: Could not set STATUS!\n");
