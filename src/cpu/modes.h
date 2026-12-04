@@ -127,7 +127,6 @@ static void absx() { //absolute,X
         if (regs.is65c816) opticks++;
     } else if (index_16bit() || startpage != (ea & 0xFF00)) { //one cycle penalty for page-crossing or 16-bit index on some opcodes
         penaltyaddr = 1;
-        opticks++;
     }
 
     regs.pc += 2;
