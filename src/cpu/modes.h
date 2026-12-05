@@ -202,6 +202,7 @@ static void indx() { // (indirect,X)
     uint16_t eahelp;
     eahelp = (uint16_t)read6502(regs.pc++, regs.k) + regs.x;
 
+    opticks++; // 1 cycle to add .X
     if (regs.dp & 0x00FF) {
         opticks++;
         penaltyd = 1;

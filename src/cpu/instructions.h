@@ -151,6 +151,8 @@ static void beq() {
 }
 
 static void bit() {
+    penaltyop = 1;
+    if (penaltyaddr) opticks++;
     penaltym = 1;
     value = getvalue(memory_16bit());
     result = acc_for_mode() & value;
@@ -183,6 +185,7 @@ static void brk() {
 }
 
 static void brl() {
+    opticks++; // 1 cycle to set pc
     regs.pc += reladdr;
 }
 
