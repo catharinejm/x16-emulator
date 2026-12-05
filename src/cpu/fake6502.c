@@ -223,11 +223,24 @@ static void putvalue(uint16_t saveval, bool use16Bit) {
     }
 }
 
+static void log_tick_mismatch(uint32_t start_ticks, uint8_t start_rom_bank, uint8_t start_ram_bank, struct regs *start_regs);
+
 static void hardware_interrupt(enum InterruptType vector) {
+    uint32_t start_ticks = clockticks6502;
+
+    struct regs start_regs = regs;
+    uint8_t start_rom_bank = memory_get_rom_bank();
+    uint8_t start_ram_bank = memory_get_ram_bank();
+
     opticks = 2; // 2 IO cycles before handling begins
     interrupt6502(vector);
+
     clockticks6502 += 7; // consumed by CPU to process interrupt
     if (!regs.e) clockticks6502++;
+
+    log_tick_mismatch(start_ticks, start_rom_bank, start_ram_bank, &start_regs);
+
+    if (regs.is65c816) clockticks6502 = start_ticks + opticks;
     waiting = 0;
 }
 
@@ -311,6 +324,20 @@ void exec6502(uint32_t tickcount) {
     }
 }
 
+static void log_tick_mismatch(uint32_t start_ticks, uint8_t start_rom_bank, uint8_t start_ram_bank, struct regs *start_regs) {
+    static bool loggedalready[65536] = {0};
+    if (!loggedalready[opcode_addr] && clockticks6502 - start_ticks != opticks) {
+        loggedalready[opcode_addr] = true;
+        char bank[3] = "--";
+        if (opcode_addr >= 0xc000) snprintf(bank, 3, "%02hhX", start_rom_bank);
+        else if (opcode_addr >= 0xa000) snprintf(bank, 3, "%02hhX", start_ram_bank);
+        fprintf(stderr, "tick mismatch! %s:%04hX: (P=%08b E=%d X=%04hX Y=%04hX, ea=%04hX) %.3s (%02hhX) opticks = %d, computed = %d\n",
+                bank, opcode_addr, start_regs->status, start_regs->e, start_regs->x, start_regs->y, (uint16_t)ea,
+                mnemtable[opcode], opcode, opticks, clockticks6502 - start_ticks);
+        // fprintf(stderr, "\tpenaltyop: %d, penaltyaddr: %d, penaltym: %d, penaltyx: %d, penaltyn: %d, penaltye: %d\n", penaltyop, penaltyaddr, penaltym, penaltyx, penaltyn, penaltye);
+    }
+}
+
 void step6502() {
 	if (waiting) {
 		++clockticks6502;
@@ -326,19 +353,12 @@ void step6502() {
     uint32_t start_ticks = clockticks6502;
     real_step6502();
 
+    log_tick_mismatch(start_ticks, start_rom_bank, start_ram_bank, &start_regs);
+
+    if (regs.is65c816) clockticks6502 = start_ticks + opticks;
+
     clockgoal6502 = clockticks6502;
 
-    static bool loggedalready[65536] = {0};
-    if (!loggedalready[opcode_addr] && clockticks6502 - start_ticks != opticks) {
-        loggedalready[opcode_addr] = true;
-        char bank[3] = "--";
-        if (opcode_addr >= 0xc000) snprintf(bank, 3, "%02hhX", start_rom_bank);
-        else if (opcode_addr >= 0xa000) snprintf(bank, 3, "%02hhX", start_ram_bank);
-        fprintf(stderr, "tick mismatch! %s:%04hX: (P=%08b E=%d X=%04hX Y=%04hX, ea=%04hX) %.3s (%02hhX) opticks = %d, computed = %d\n",
-                bank, opcode_addr, start_regs.status, start_regs.e, start_regs.x, start_regs.y, (uint16_t)ea,
-                mnemtable[opcode], opcode, opticks, clockticks6502 - start_ticks);
-        // fprintf(stderr, "\tpenaltyop: %d, penaltyaddr: %d, penaltym: %d, penaltyx: %d, penaltyn: %d, penaltye: %d\n", penaltyop, penaltyaddr, penaltym, penaltyx, penaltyn, penaltye);
-    }
 }
 
 void hookexternal(void *funcptr) {
