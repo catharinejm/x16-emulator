@@ -99,6 +99,7 @@ static void rel() { //relative for branch ops (8-bit immediate value, sign-exten
 static void rel16() { //relative for PER and BRL (16-bit immediate value)
     reladdr = (uint16_t)read6502(regs.pc++, regs.k);
     reladdr |= ((uint16_t)read6502(regs.pc++, regs.k) << 8);
+    opticks++; // add cycle for adding to PC
 }
 
 static void abso() { //absolute

@@ -185,7 +185,6 @@ static void brk() {
 }
 
 static void brl() {
-    opticks++; // 1 cycle to set pc
     regs.pc += reladdr;
 }
 
