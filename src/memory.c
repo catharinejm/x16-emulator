@@ -270,6 +270,14 @@ real_read6502(uint16_t address, uint8_t bank, bool debugOn, int16_t x16Bank)
 void
 write6502(uint16_t address, uint8_t bank, uint8_t value)
 {
+	if (regs.pc > 0x800 && regs.pc < 0xa000 &&
+		((address > 0x1 && address < 0x22) ||
+		 (address >= 0x80 && address < 0x100) ||
+		 (address >= 0x200 && address < 0x400) ||
+		 address >= 0x800)) {
+		fprintf(stderr, "weird write? PC=%04hX ADDR=%04hX\n", regs.pc, address);
+	}
+
 	opticks++;
 	if (!is_gen2) bank = 0;
 
