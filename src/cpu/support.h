@@ -162,6 +162,7 @@ void reset6502(bool c816) {
     }
     setinterrupt();
     cleardecimal();
+    regs.irq_bit_delay = false;
     waiting = 0;
 }
 

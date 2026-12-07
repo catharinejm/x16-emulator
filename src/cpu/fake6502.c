@@ -249,7 +249,8 @@ void nmi6502() {
 }
 
 void irq6502() {
-    if (!(regs.status & FLAG_INTERRUPT)) {
+    bool irq_enabled = !(regs.status & FLAG_INTERRUPT);
+    if (irq_enabled ^ regs.irq_bit_delay) {
         hardware_interrupt(INT_IRQ);
     }
     waiting = 0;
@@ -260,6 +261,8 @@ void (*loopexternal)();
 
 static void real_step6502() {
     opticks = 0;
+    uint8_t start_P = regs.status;
+    regs.irq_bit_delay = false;
     opcode = read6502(regs.pc++, regs.k);
 
     if (regs.e) {
@@ -291,6 +294,10 @@ static void real_step6502() {
     clockticks6502 += penaltyio;
 
     instructions++;
+
+    // If the irq status bit changed, but not by rti (0x40), then wait one more cycle before that
+    // new status is effective (i.e. irq6502 has no effect until one more instruction runs)
+    regs.irq_bit_delay = ((regs.status ^ start_P) & FLAG_INTERRUPT) && opcode != 0x40;
 
     if (callexternal) (*loopexternal)();
 }
