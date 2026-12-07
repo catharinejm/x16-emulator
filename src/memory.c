@@ -275,7 +275,7 @@ write6502(uint16_t address, uint8_t bank, uint8_t value)
 		 (address >= 0x80 && address < 0x100) ||
 		 (address >= 0x200 && address < 0x400) ||
 		 address >= 0x800)) {
-		fprintf(stderr, "weird write? PC=%04hX ADDR=%04hX\n", regs.pc, address);
+		// fprintf(stderr, "weird write? PC=%04hX ADDR=%04hX\n", regs.pc, address);
 	}
 
 	opticks++;
