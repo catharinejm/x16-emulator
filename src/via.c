@@ -182,8 +182,8 @@ via_step(via_t *via, uint32_t clocks)
 			uint32_t reload = (uint32_t)via->registers[6] | ((uint32_t)via->registers[7] << 8);
 			tclk--; // load takes a cycle (even when the last cycle was a manual load)
 
-			// enough ticks left to hit 0
-			irq = (tclk >= reload);
+			// enough ticks left to pass 0
+			irq = (tclk > reload);
 
 			// if the remaining number of ticks is at least one full wrap around, we can fast forward.
 			// reload + 2 cycles is enough to count down to 0, then 0xffff, then another reload
@@ -196,7 +196,7 @@ via_step(via_t *via, uint32_t clocks)
 			tclk = 0;
 		}
 		else if (cnt < tclk) {
-			irq = (cnt > 0); // irq fired last cycle if cnt == 0
+			irq = true;
 			tclk -= cnt + 1; // consume enough cycles to roll over to 0xffff
 			cnt = 0xffff; // 0xffff is observable for one cycle before reload
 			via->timer_loaded[0] = true; // mark for reload next cycle
@@ -208,7 +208,7 @@ via_step(via_t *via, uint32_t clocks)
 			cnt -= tclk;
 			tclk = 0;
 		}
-		if (via->timer_running[0] && (irq || cnt == 0)) {
+		if (via->timer_running[0] && irq) {
 			ifr |= 0x40; // set timer 1 interrupt flag
 			via->timer_running[0] = acr & 0x40; // still running if bit 6 is high (continuous mode)
 		}
@@ -223,7 +223,7 @@ via_step(via_t *via, uint32_t clocks)
 		via->timer_loaded[1] = false;
 		tclk--; // loaded value persists one cycle
 	}
-	if (via->timer_running[1] && cnt <= tclk) {
+	if (via->timer_running[1] && cnt < tclk) {
 		ifr |= 0x20; // set timer 2 interrupt flag
 		via->timer_running[1] = false; // timer 2 is one shot only
 	}
