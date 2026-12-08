@@ -76,10 +76,10 @@
  *****************************************************
  * Useful variables in this emulator:                *
  *                                                   *
- * uint32_t clockticks6502                           *
+ * uint64_t clockticks6502                           *
  *   - A running total of the emulated cycle count.  *
  *                                                   *
- * uint32_t instructions                             *
+ * uint64_t instructions                             *
  *   - A running total of the total emulated         *
  *     instruction count. This is not related to     *
  *     clock cycle timing.                           *
@@ -98,13 +98,13 @@
 struct regs regs;
 
 //helper variables
-uint32_t instructions = 0; //keep track of total instructions executed
-uint32_t clockticks6502 = 0, clockgoal6502 = 0;
+uint64_t instructions = 0; //keep track of total instructions executed
+uint64_t clockticks6502 = 0, clockgoal6502 = 0;
 uint16_t opcode_addr, oldpc, reladdr, value;
 uint32_t ea;
 uint32_t result;
 uint8_t opcode, oldstatus;
-uint32_t opticks;
+uint64_t opticks;
 
 bool warn_rockwell = true;
 
@@ -223,10 +223,10 @@ static void putvalue(uint16_t saveval, bool use16Bit) {
     }
 }
 
-static void log_tick_mismatch(uint32_t start_ticks, uint8_t start_rom_bank, uint8_t start_ram_bank, struct regs *start_regs);
+static void log_tick_mismatch(uint64_t start_ticks, uint8_t start_rom_bank, uint8_t start_ram_bank, struct regs *start_regs);
 
 static void hardware_interrupt(enum InterruptType vector) {
-    uint32_t start_ticks = clockticks6502;
+    uint64_t start_ticks = clockticks6502;
 
     struct regs start_regs = regs;
     uint8_t start_rom_bank = memory_get_rom_bank();
@@ -320,9 +320,7 @@ void exec6502(uint32_t tickcount) {
 
     clockgoal6502 += tickcount;
 
-    uint32_t clockstart = clockticks6502;
-    // clockticks6502 rolls over, so we can't do clockticks6502 < clockgoal6502
-    while (clockticks6502 - clockstart < tickcount) {
+    while (clockticks6502 < clockgoal6502) {
         real_step6502();
         if (waiting) {
             clockticks6502 = clockgoal6502;
@@ -331,14 +329,14 @@ void exec6502(uint32_t tickcount) {
     }
 }
 
-static void log_tick_mismatch(uint32_t start_ticks, uint8_t start_rom_bank, uint8_t start_ram_bank, struct regs *start_regs) {
+static void log_tick_mismatch(uint64_t start_ticks, uint8_t start_rom_bank, uint8_t start_ram_bank, struct regs *start_regs) {
     static bool loggedalready[65536] = {0};
     if (!loggedalready[opcode_addr] && clockticks6502 - start_ticks != opticks) {
         loggedalready[opcode_addr] = true;
         char bank[3] = "--";
         if (opcode_addr >= 0xc000) snprintf(bank, 3, "%02hhX", start_rom_bank);
         else if (opcode_addr >= 0xa000) snprintf(bank, 3, "%02hhX", start_ram_bank);
-        fprintf(stderr, "tick mismatch! %s:%04hX: (P=%08b E=%d X=%04hX Y=%04hX, ea=%04hX) %.3s (%02hhX) opticks = %d, computed = %d\n",
+        fprintf(stderr, "tick mismatch! %s:%04hX: (P=%08b E=%d X=%04hX Y=%04hX, ea=%04hX) %.3s (%02hhX) opticks = %lu, computed = %lu\n",
                 bank, opcode_addr, start_regs->status, start_regs->e, start_regs->x, start_regs->y, (uint16_t)ea,
                 mnemtable[opcode], opcode, opticks, clockticks6502 - start_ticks);
         // fprintf(stderr, "\tpenaltyop: %d, penaltyaddr: %d, penaltym: %d, penaltyx: %d, penaltyn: %d, penaltye: %d\n", penaltyop, penaltyaddr, penaltym, penaltyx, penaltyn, penaltye);
@@ -357,7 +355,7 @@ void step6502() {
     uint8_t start_ram_bank = memory_get_ram_bank();
     opcode_addr = regs.pc;
 
-    uint32_t start_ticks = clockticks6502;
+    uint64_t start_ticks = clockticks6502;
     real_step6502();
 
     log_tick_mismatch(start_ticks, start_rom_bank, start_ram_bank, &start_regs);

@@ -48,7 +48,7 @@ static uint32_t clock_base = 0UL;
 
 void cpuio_write(uint8_t reg, uint8_t value);
 
-extern void emulator_step_peripherals(uint32_t base_clocks, uint32_t microstep);
+extern void emulator_step_peripherals(uint64_t base_clocks, uint64_t microstep);
 
 void
 memory_init()

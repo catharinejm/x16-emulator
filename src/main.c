@@ -1549,7 +1549,7 @@ real_handle_ieee_intercept()
 		// Add the number CPU cycles equivalent to the amount of time that the operation actually took
 		// to prevent the emu from warping after a hostfs load
 		uint64_t perf_diff = SDL_GetPerformanceCounter() - base_ticks;
-		uint32_t missed_ticks = (uint64_t)(perf_diff * 1000000ULL * MHZ) / SDL_GetPerformanceFrequency();
+		uint64_t missed_ticks = (uint64_t)(perf_diff * 1000000ULL * MHZ) / SDL_GetPerformanceFrequency();
 		clockticks6502 += missed_ticks;
 		if (s >= 0) {
 			if (!set_kernal_status(s)) {
@@ -1606,35 +1606,29 @@ emscripten_main_loop(void) {
 }
 
 
-void emulator_step_peripherals(uint32_t base_clocks, uint32_t microstep) {
-	// I think clockticks6502 should probably be uint64_t, bc it's
-	// going to roll over every ~536 seconds at 8MHz. But since it's
-	// not, use uint32_t here as well and just be careful.
-	static uint32_t already_stepped_to = 0;
+void emulator_step_peripherals(uint64_t base_clocks, uint64_t microstep) {
+	static uint64_t already_stepped_to = 0;
 
 	// Don't step while handling a hostfs intercept or the cycle counts get messed up
 	if (handling_ieee_intercept) return;
 
-	// If microstep is > INT_MAX then we can't do the comparisons below
-	while (microstep > (uint32_t)INT_MAX) {
-		emulator_step_peripherals(base_clocks, INT_MAX);
-		microstep -= INT_MAX;
-	}
+	uint64_t step_to = base_clocks + microstep;
 
-	uint32_t step_to = base_clocks + microstep;
-
-	// base_clocks and already_stepped_to may roll over; be cautions with comparisons
-	if (already_stepped_to - base_clocks > microstep) {
+	if (step_to < already_stepped_to) {
 		char bank[3] = "--";
 		if (regs.pc >= 0xc000) snprintf(bank, sizeof(bank), "%02hhX", memory_get_rom_bank());
 		else if (regs.pc >= 0xa000) snprintf(bank, sizeof(bank), "%02hhX", memory_get_ram_bank());
-		fprintf(stderr, "ERROR: stepped too far ahead: PC=%s:%04hX, stepped_to: %d, base_clocks: %d, microstep: %d\n",
+		fprintf(stderr, "ERROR: stepped too far ahead: PC=%s:%04hX, stepped_to: %lu, base_clocks: %lu, microstep: %lu\n",
 				bank, regs.pc, already_stepped_to, base_clocks, microstep);
 	}
 	else if (already_stepped_to != step_to) {
-		uint32_t clocks = step_to - already_stepped_to;
+		uint64_t clocks = step_to - already_stepped_to;
 		already_stepped_to = step_to;
-		
+
+		// TODO these step functions take [uint32_t clocks] so in principle [clocks] could be
+		// truncated. but in practice that matches the old behavior anyway (with 32-bit rollover) so
+		// not necessary to fix right now. would only really matter if we stepped >8m56s (at 8MHz)
+		// in one go
 		via1_step(clocks);
 		vera_spi_step(MHZ, clocks);
 		if (has_serial) {
@@ -1644,7 +1638,7 @@ void emulator_step_peripherals(uint32_t base_clocks, uint32_t microstep) {
 			via2_step(clocks);
 		}
 
-		for (uint32_t i = 0; i < clocks; i++) {
+		for (uint64_t i = 0; i < clocks; i++) {
 			i2c_step();
 		}
 		rtc_step(clocks);
