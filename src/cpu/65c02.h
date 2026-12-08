@@ -34,7 +34,7 @@ static void ainx() { 		// absolute indexed branch
 #else
     eahelp2 = eahelp + 1; // the 65c02 doesn't have the bug
 #endif
-    opticks++; // 1 cycle for add X
+    clockticks6502++; // 1 cycle for add X
     ea = (uint16_t)read6502(eahelp, regs.k) | ((uint16_t)read6502(eahelp2, regs.k) << 8);
     regs.pc += 2;
 }
@@ -47,7 +47,7 @@ static void ainx() { 		// absolute indexed branch
 
 static void stz() {
     penaltym = 1;
-    if (addrtable[opcode] == absx) opticks++;
+    if (addrtable[opcode] == absx) clockticks6502++;
     putvalue(0, memory_16bit());
 }
 
@@ -60,10 +60,10 @@ static void stz() {
 static void bra() {
     oldpc = regs.pc;
     regs.pc += reladdr;
-    opticks++;
+    clockticks6502++;
     if (regs.e && (oldpc & 0xFF00) != (regs.pc & 0xFF00)) {
         penaltye = 1;
-        opticks++;
+        clockticks6502++;
     }
 }
 
@@ -85,7 +85,7 @@ static void phx() {
 
 static void plx() {
     penaltyx = 1;
-    opticks++; // extra cycle IO before pull
+    clockticks6502++; // extra cycle IO before pull
 
     if (index_16bit()) {
         regs.x = pull16();
@@ -111,7 +111,7 @@ static void phy() {
 
 static void ply() {
     penaltyx = 1;
-    opticks++; // extra cycle IO before pull
+    clockticks6502++; // extra cycle IO before pull
 
     if (index_16bit()) {
         regs.y = pull16();
@@ -135,7 +135,7 @@ static void tsb() {
     penaltym = 2;
     value = getvalue(memory_16bit()); 							// Read memory
     result = acc_for_mode() & value;                // calculate A & memory
-    opticks++;
+    clockticks6502++;
     zerocalc(result, memory_16bit()); 								// Set Z flag from this.
     result = value | acc_for_mode(); 				// Write back value read, A bits are set.
     putvalue(result, memory_16bit());
@@ -145,7 +145,7 @@ static void trb() {
     penaltym = 2;
     value = getvalue(memory_16bit()); 							// Read memory
     result = acc_for_mode() & value;  			// calculate A & memory
-    opticks++;
+    clockticks6502++;
     zerocalc(result, memory_16bit()); 								// Set Z flag from this.
     result = value & (memory_16bit() ? regs.c ^ 0xFFFF : regs.a ^ 0xFF); 		    	// Write back value read, A bits are clear.
     putvalue(result, memory_16bit());
@@ -168,7 +168,7 @@ static void dbg() {
 // *******************************************************************************************
 
 static void wai() {
-    opticks++;
+    clockticks6502++;
 	waiting = 1;
 }
 

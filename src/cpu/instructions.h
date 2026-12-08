@@ -15,7 +15,7 @@
 //
 static void adc() {
     penaltyop = 1;
-    if (penaltyaddr) opticks++;
+    if (penaltyaddr) clockticks6502++;
     penaltym = 1;
     if (regs.status & FLAG_DECIMAL) {
         uint16_t tmp, tmp2;
@@ -75,7 +75,7 @@ static void adc() {
         }
         if (!regs.is65c816) {
             penaltybcd = 1;
-            opticks++;
+            clockticks6502++;
         }
     } else {
         if (memory_16bit()) {
@@ -99,7 +99,7 @@ static void adc() {
 
 static void and() {
     penaltyop = 1;
-    if (penaltyaddr) opticks++;
+    if (penaltyaddr) clockticks6502++;
     penaltym = 1;
     value = getvalue(memory_16bit());
     result = acc_for_mode() & value;
@@ -112,11 +112,11 @@ static void and() {
 
 static void asl() {
     penaltyop = 1;
-    if (penaltyaddr) opticks++;
+    if (penaltyaddr) clockticks6502++;
     if (addrtable[opcode] != acc) penaltym = 2;
     value = getvalue(memory_16bit());
     result = value << 1;
-    if (addrtable[opcode] != acc) opticks++; // 1 cycle for modify
+    if (addrtable[opcode] != acc) clockticks6502++; // 1 cycle for modify
 
     carrycalc(result, memory_16bit());
     zerocalc(result, memory_16bit());
@@ -130,10 +130,10 @@ static void _do_branch(int condition) {
         oldpc = regs.pc;
         regs.pc += reladdr;
         penaltyb = 1;
-        opticks++;
+        clockticks6502++;
         if ((oldpc & 0xFF00) != (regs.pc & 0xFF00)) { //check if jump crossed a page boundary
             penaltye = 1;
-            if (regs.e) opticks++;
+            if (regs.e) clockticks6502++;
         }
     }
 }
@@ -152,7 +152,7 @@ static void beq() {
 
 static void bit() {
     penaltyop = 1;
-    if (penaltyaddr) opticks++;
+    if (penaltyaddr) clockticks6502++;
     penaltym = 1;
     value = getvalue(memory_16bit());
     result = acc_for_mode() & value;
@@ -214,7 +214,7 @@ static void clv() {
 
 static void cmp() {
     penaltyop = 1;
-    if (penaltyaddr) opticks++;
+    if (penaltyaddr) clockticks6502++;
     penaltym = 1;
     value = getvalue(memory_16bit());
 
@@ -284,11 +284,11 @@ static void cpy() {
 
 static void dec() {
     penaltyop = 1;
-    if (penaltyaddr) opticks++;
+    if (penaltyaddr) clockticks6502++;
     if (addrtable[opcode] != acc) penaltym = 2;
     value = getvalue(memory_16bit());
     result = value - 1;
-    if (addrtable[opcode] != acc) opticks++;
+    if (addrtable[opcode] != acc) clockticks6502++;
 
     zerocalc(result, memory_16bit());
     signcalc(result, memory_16bit());
@@ -322,7 +322,7 @@ static void dey() {
 
 static void eor() {
     penaltyop = 1;
-    if (penaltyaddr) opticks++;
+    if (penaltyaddr) clockticks6502++;
     penaltym = 1;
     value = getvalue(memory_16bit());
     result = acc_for_mode() ^ value;
@@ -335,11 +335,11 @@ static void eor() {
 
 static void inc() {
     penaltyop = 1;
-    if (penaltyaddr) opticks++;
+    if (penaltyaddr) clockticks6502++;
     if (addrtable[opcode] != acc) penaltym = 2;
     value = getvalue(memory_16bit());
     result = value + 1;
-    if (addrtable[opcode] != acc) opticks++;
+    if (addrtable[opcode] != acc) clockticks6502++;
 
     zerocalc(result, memory_16bit());
     signcalc(result, memory_16bit());
@@ -386,7 +386,7 @@ static void jsr() {
         jsr_ainx();
         return;
     }
-    opticks++; // 1 cycle IO between read addr and push
+    clockticks6502++; // 1 cycle IO between read addr and push
     push16(regs.pc - 1);
     regs.pc = ea;
 }
@@ -396,7 +396,7 @@ static void jsr_ainx() {
     uint16_t ealo = read6502(regs.pc++, regs.k);
     push16(regs.pc); // not pc-1, pc is still pointing to the last byte of the address
     uint16_t eahelp = (((uint16_t)read6502(regs.pc++, regs.k)) << 8) | (ealo & 0x00FF);
-    opticks++; // 1 cycle for adding .X
+    clockticks6502++; // 1 cycle for adding .X
     eahelp = (eahelp + regs.x) & 0xFFFF;
     // Does ea even matter in this instruction?
     ea = read6502(eahelp, regs.k);
@@ -408,7 +408,7 @@ static void jsl() {
     uint16_t addr = read6502(regs.pc++, regs.k);
     addr |= ((uint16_t)read6502(regs.pc++, regs.k)) << 8;
     push8(regs.k);
-    opticks++; // 1 cycle IO
+    clockticks6502++; // 1 cycle IO
     uint8_t k = read6502(regs.pc++, regs.k);
     push16(regs.pc - 1);
     ea = (((uint32_t)k) << 16) | (uint32_t)addr;
@@ -418,7 +418,7 @@ static void jsl() {
 
 static void lda() {
     penaltyop = 1;
-    if (penaltyaddr) opticks++;
+    if (penaltyaddr) clockticks6502++;
     penaltym = 1;
 
     if (memory_16bit()) {
@@ -435,7 +435,7 @@ static void lda() {
 
 static void ldx() {
     penaltyop = 1;
-    if (penaltyaddr) opticks++;
+    if (penaltyaddr) clockticks6502++;
     penaltyx = 1;
 
     if (index_16bit()) {
@@ -452,7 +452,7 @@ static void ldx() {
 
 static void ldy() {
     penaltyop = 1;
-    if (penaltyaddr) opticks++;
+    if (penaltyaddr) clockticks6502++;
     penaltyx = 1;
 
     if (index_16bit()) {
@@ -468,11 +468,11 @@ static void ldy() {
 
 static void lsr() {
     penaltyop = 1;
-    if (penaltyaddr) opticks++;
+    if (penaltyaddr) clockticks6502++;
     if (addrtable[opcode] != acc) penaltym = 2;
     value = getvalue(memory_16bit());
     result = value >> 1;
-    if (addrtable[opcode] != acc) opticks++;
+    if (addrtable[opcode] != acc) clockticks6502++;
 
     if (value & 1) setcarry();
         else clearcarry();
@@ -494,7 +494,7 @@ static void nop() {
         case 0xDC:
         case 0xFC:
             penaltyop = 1;
-            opticks++;
+            clockticks6502++;
             break;
     }
 }
@@ -502,7 +502,7 @@ static void nop() {
 static void ora() {
     penaltym = 1;
     penaltyop = 1;
-    if (penaltyaddr) opticks++;
+    if (penaltyaddr) clockticks6502++;
     value = getvalue(memory_16bit());
     result = acc_for_mode() | value;
 
@@ -551,7 +551,7 @@ static void php() {
 
 static void pla() {
     penaltym = 1;
-    opticks++; // extra cycle IO before pull
+    clockticks6502++; // extra cycle IO before pull
     if (memory_16bit()) {
         regs.c = pull16();
         zerocalc(regs.c, 1);
@@ -564,19 +564,19 @@ static void pla() {
 }
 
 static void plb() {
-    opticks++; // extra cycle IO before pull
+    clockticks6502++; // extra cycle IO before pull
     regs.db = pull8();
     zerocalc(regs.db, 0);
     signcalc(regs.db, 0);
 }
 
 static void pld() {
-    opticks++; // extra cycle IO before pull
+    clockticks6502++; // extra cycle IO before pull
     regs.dp = pull16();
 }
 
 static void plp() {
-    opticks++; // extra cycle IO before pull
+    clockticks6502++; // extra cycle IO before pull
     regs.status = pull8();
     if (regs.e) {
         regs.status |= FLAG_INDEX_WIDTH | FLAG_MEMORY_WIDTH;
@@ -588,7 +588,7 @@ static void plp() {
 
 static void rep() {
     value = getvalue(0);
-    opticks++; // extra cycle for rep
+    clockticks6502++; // extra cycle for rep
     regs.status &= ~(value & 0xFF);
 
     if (regs.e) {
@@ -598,11 +598,11 @@ static void rep() {
 
 static void rol() {
     penaltyop = 1;
-    if (penaltyaddr) opticks++;
+    if (penaltyaddr) clockticks6502++;
     if (addrtable[opcode] != acc) penaltym = 2;
     value = getvalue(memory_16bit());
     result = (value << 1) | (regs.status & FLAG_CARRY);
-    if (addrtable[opcode] != acc) opticks++;
+    if (addrtable[opcode] != acc) clockticks6502++;
 
     carrycalc(result, memory_16bit());
     zerocalc(result, memory_16bit());
@@ -613,11 +613,11 @@ static void rol() {
 
 static void ror() {
     penaltyop = 1;
-    if (penaltyaddr) opticks++;
+    if (penaltyaddr) clockticks6502++;
     if (addrtable[opcode] != acc) penaltym = 2;
     value = getvalue(memory_16bit());
     result = (value >> 1) | ((regs.status & FLAG_CARRY) << (memory_16bit() ? 15 : 7));
-    if (addrtable[opcode] != acc) opticks++;
+    if (addrtable[opcode] != acc) clockticks6502++;
 
     if (value & 1) setcarry();
         else clearcarry();
@@ -628,7 +628,7 @@ static void ror() {
 }
 
 static void rti() {
-    opticks++; // extra cycle
+    clockticks6502++; // extra cycle
     regs.status = pull8();
     value = pull16();
     regs.pc = value;
@@ -646,22 +646,22 @@ static void rti() {
 }
 
 static void rtl() {
-    opticks++; // extra cycle
+    clockticks6502++; // extra cycle
     value = pull16();
     regs.pc = value + 1;
     regs.k = pull8();
 }
 
 static void rts() {
-    opticks++; // extra cycle
+    clockticks6502++; // extra cycle
     value = pull16();
-    opticks++; // and another
+    clockticks6502++; // and another
     regs.pc = value + 1;
 }
 
 static void sbc() {
     penaltyop = 1;
-    if (penaltyaddr) opticks++;
+    if (penaltyaddr) clockticks6502++;
     penaltym = 1;
 
     if (regs.status & FLAG_DECIMAL) {
@@ -735,7 +735,7 @@ static void sbc() {
 
         if (!regs.is65c816) {
             penaltybcd = 1;
-            opticks++;
+            clockticks6502++;
         }
     } else {
         if (memory_16bit()) {
@@ -771,7 +771,7 @@ static void sei() {
 
 static void sep() {
     regs.status |= getvalue(0) & 0xFF;
-    opticks++; // extra cycle for sep
+    clockticks6502++; // extra cycle for sep
     if (regs.e) {
         regs.status |= FLAG_INDEX_WIDTH | FLAG_MEMORY_WIDTH;
     }
@@ -784,7 +784,7 @@ static void sep() {
 static void sta() {
     penaltym = 1;
     if (addrtable[opcode] == absx || addrtable[opcode] == absy || addrtable[opcode] == indy)
-        opticks++;
+        clockticks6502++;
     putvalue(acc_for_mode(), memory_16bit());
 }
 
@@ -940,7 +940,7 @@ static void mvn() {
     if (--regs.c != 0xFFFF) {
         regs.pc -= 3;
     }
-    opticks += 2; // 2 cycles between read/write
+    clockticks6502 += 2; // 2 cycles between read/write
 }
 
 static void mvp() {
@@ -956,7 +956,7 @@ static void mvp() {
     if (--regs.c != 0xFFFF) {
         regs.pc -= 3;
     }
-    opticks += 2; // 2 cycles between read/write
+    clockticks6502 += 2; // 2 cycles between read/write
 }
 
 static void wdm() {
@@ -964,7 +964,7 @@ static void wdm() {
 }
 
 static void xba() {
-    opticks++;
+    clockticks6502++;
     uint8_t tmp = regs.b;
     regs.b = regs.a;
     regs.a = tmp;

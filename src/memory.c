@@ -48,7 +48,7 @@ static uint32_t clock_base = 0UL;
 
 void cpuio_write(uint8_t reg, uint8_t value);
 
-extern void emulator_step_peripherals(uint64_t base_clocks, uint64_t microstep);
+extern void emulator_step_peripherals();
 
 void
 memory_init()
@@ -207,7 +207,7 @@ read6502(uint16_t address, uint8_t bank) {
 uint8_t
 real_read6502(uint16_t address, uint8_t bank, bool debugOn, int16_t x16Bank)
 {
-	if (!debugOn) opticks++;
+	if (!debugOn) clockticks6502++;
 	if (is_gen2 && bank != 0) { // RAM
 		if (bank < num_banks) {
 			return RAM[bank * BANK_SIZE + address];
@@ -222,9 +222,9 @@ real_read6502(uint16_t address, uint8_t bank, bool debugOn, int16_t x16Bank)
 		if (!debugOn && ((address >= 0x9f40 && address < 0x9f60) || address >= 0x9fa0)) {
 			// slow IO2 or IO5-7 range
 			penaltyio = 3;
-			opticks += 3;
+			clockticks6502 += 3;
 		}
-		if (!debugOn) emulator_step_peripherals(clockticks6502, opticks);
+		if (!debugOn) emulator_step_peripherals();
 		if (address >= 0x9f00 && address < 0x9f10) {
 			return via1_read(address & 0xf, debugOn);
 		} else if (has_via2 && (address >= 0x9f10 && address < 0x9f20)) {
@@ -278,7 +278,7 @@ write6502(uint16_t address, uint8_t bank, uint8_t value)
 		// fprintf(stderr, "weird write? PC=%04hX ADDR=%04hX\n", regs.pc, address);
 	}
 
-	opticks++;
+	clockticks6502++;
 	if (!is_gen2) bank = 0;
 
 	if(reportUsageStatisticsFilename!=NULL) {
@@ -321,9 +321,9 @@ write6502(uint16_t address, uint8_t bank, uint8_t value)
 		if (address >= 0x9fa0 || (address >= 0x9f40 && address < 0x9f60)) {
 			// slow IO2 or IO5-7 range
 			penaltyio = 3;
-			opticks += 3;
+			clockticks6502 += 3;
 		}
-		emulator_step_peripherals(clockticks6502, opticks);
+		emulator_step_peripherals();
 		if (address >= 0x9f00 && address < 0x9f10) {
 			via1_write(address & 0xf, value);
 		} else if (has_via2 && (address >= 0x9f10 && address < 0x9f20)) {

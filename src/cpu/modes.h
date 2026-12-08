@@ -13,15 +13,15 @@
 //                      $12FF and $1200. This has been fixed in the 65C02.
 //
 static void imp() { //implied
-    opticks++;
+    clockticks6502++;
 }
 
 static void imp8() { // brk / cop / wdm
-    // opticks is incremented by reading the signature byte
+    // clockticks6502 is incremented by reading the signature byte
 }
 
 static void acc() { //accumulator
-    opticks++;
+    clockticks6502++;
 }
 
 static void imm8() { //immediate, 8bit
@@ -54,7 +54,7 @@ static uint16_t _compute_zp() {
     uint16_t imm_value = (uint16_t) read6502((uint16_t)regs.pc++, regs.k);
 
     if (regs.dp & 0x00FF) {
-        opticks++;
+        clockticks6502++;
         penaltyd = 1;
     }
 
@@ -67,7 +67,7 @@ static void _zp_long_with_offset(uint16_t offset) {
     eahelp = (uint16_t)read6502(regs.pc++, regs.k);
 
     if (regs.dp & 0x00FF) {
-        opticks++;
+        clockticks6502++;
         penaltyd = 1;
     }
 
@@ -82,12 +82,12 @@ static void zp() { //zero-page
 }
 
 static void zpx() { //zero-page,X
-    opticks++; // add cycle for add .X
+    clockticks6502++; // add cycle for add .X
     ea = direct_page_add(_compute_zp() + regs.x);
 }
 
 static void zpy() { //zero-page,Y
-    opticks++; // add cycle for add .Y
+    clockticks6502++; // add cycle for add .Y
     ea = direct_page_add(_compute_zp() + regs.y);
 }
 
@@ -99,7 +99,7 @@ static void rel() { //relative for branch ops (8-bit immediate value, sign-exten
 static void rel16() { //relative for PER and BRL (16-bit immediate value)
     reladdr = (uint16_t)read6502(regs.pc++, regs.k);
     reladdr |= ((uint16_t)read6502(regs.pc++, regs.k) << 8);
-    opticks++; // add cycle for adding to PC
+    clockticks6502++; // add cycle for adding to PC
 }
 
 static void abso() { //absolute
@@ -187,7 +187,7 @@ static void ind0() { // (zp)
     eahelp = (uint16_t)read6502(regs.pc++, regs.k);
 
     if (regs.dp & 0x00FF) {
-        opticks++;
+        clockticks6502++;
         penaltyd = 1;
     }
 
@@ -203,9 +203,9 @@ static void indx() { // (indirect,X)
     uint16_t eahelp;
     eahelp = (uint16_t)read6502(regs.pc++, regs.k) + regs.x;
 
-    opticks++; // 1 cycle to add .X
+    clockticks6502++; // 1 cycle to add .X
     if (regs.dp & 0x00FF) {
-        opticks++;
+        clockticks6502++;
         penaltyd = 1;
     }
 
@@ -218,7 +218,7 @@ static void indy() { // (indirect),Y
     eahelp = (uint16_t)read6502(regs.pc++, regs.k);
 
     if (regs.dp & 0x00FF) {
-        opticks++;
+        clockticks6502++;
         penaltyd = 1;
     }
 
@@ -240,7 +240,7 @@ static void ind0p() { // (zp) used by PEI, which doesn't do wraparound calculati
     uint16_t eahelp;
     eahelp = (uint16_t)read6502(regs.pc++, regs.k);
     if (regs.dp & 0x00FF) {
-        opticks++;
+        clockticks6502++;
         penaltyd = 1;
     }
     ea = (uint16_t)read6502(regs.dp + eahelp, 0);
@@ -257,17 +257,17 @@ static void zprel() { // zero-page, relative for branch ops (8-bit immediatel va
 
 static void sr() { // absolute,S
     ea = regs.sp + (uint16_t)read6502(regs.pc++, regs.k);
-    opticks++; // 1 cycle for adding .S
+    clockticks6502++; // 1 cycle for adding .S
 }
 
 static void sridy() { // (indirect,S),Y
     uint16_t eahelp;
     eahelp = regs.sp + (uint16_t)read6502(regs.pc++, regs.k);
-    opticks++; // 1 cycle for adding .S
+    clockticks6502++; // 1 cycle for adding .S
     ea = (uint16_t)read6502(eahelp, 0);
     ea |= ((uint16_t)read6502(eahelp + 1, 0) << 8);
     ea += (uint16_t)regs.y;
-    opticks++; // 1 cycle for adding .Y
+    clockticks6502++; // 1 cycle for adding .Y
 }
 
 static void bmv() { // block move

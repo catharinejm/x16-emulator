@@ -1606,24 +1606,22 @@ emscripten_main_loop(void) {
 }
 
 
-void emulator_step_peripherals(uint64_t base_clocks, uint64_t microstep) {
+void emulator_step_peripherals() {
 	static uint64_t already_stepped_to = 0;
 
 	// Don't step while handling a hostfs intercept or the cycle counts get messed up
 	if (handling_ieee_intercept) return;
 
-	uint64_t step_to = base_clocks + microstep;
-
-	if (step_to < already_stepped_to) {
+	if (clockticks6502 < already_stepped_to) {
 		char bank[3] = "--";
 		if (regs.pc >= 0xc000) snprintf(bank, sizeof(bank), "%02hhX", memory_get_rom_bank());
 		else if (regs.pc >= 0xa000) snprintf(bank, sizeof(bank), "%02hhX", memory_get_ram_bank());
-		fprintf(stderr, "ERROR: stepped too far ahead: PC=%s:%04hX, stepped_to: %lu, base_clocks: %lu, microstep: %lu\n",
-				bank, regs.pc, already_stepped_to, base_clocks, microstep);
+		fprintf(stderr, "ERROR: stepped too far ahead: PC=%s:%04hX, stepped_to: %lu, clockticks6502: %lu\n",
+				bank, regs.pc, already_stepped_to, clockticks6502);
 	}
-	else if (already_stepped_to != step_to) {
-		uint64_t clocks = step_to - already_stepped_to;
-		already_stepped_to = step_to;
+	else if (already_stepped_to != clockticks6502) {
+		uint64_t clocks = clockticks6502 - already_stepped_to;
+		already_stepped_to = clockticks6502;
 
 		// TODO these step functions take [uint32_t clocks] so in principle [clocks] could be
 		// truncated. but in practice that matches the old behavior anyway (with 32-bit rollover) so
@@ -1779,7 +1777,7 @@ emulator_loop(void *param)
 #endif
 
 		if (handle_ieee_intercept()) {
-			emulator_step_peripherals(old_clockticks6502, clockticks6502 - old_clockticks6502);
+			emulator_step_peripherals();
 			continue;
 		}
 
@@ -1787,9 +1785,9 @@ emulator_loop(void *param)
 
 		step6502();
 
-		uint32_t clocks = clockticks6502 - old_clockticks6502;
-		emulator_step_peripherals(old_clockticks6502, clocks);
+		emulator_step_peripherals();
 
+		uint32_t clocks = clockticks6502 - old_clockticks6502;
 		old_clockticks6502 = clockticks6502;
 
 		bool new_frame = false;

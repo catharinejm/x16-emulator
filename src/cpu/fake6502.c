@@ -104,7 +104,6 @@ uint16_t opcode_addr, oldpc, reladdr, value;
 uint32_t ea;
 uint32_t result;
 uint8_t opcode, oldstatus;
-uint64_t opticks;
 
 bool warn_rockwell = true;
 
@@ -223,24 +222,27 @@ static void putvalue(uint16_t saveval, bool use16Bit) {
     }
 }
 
-static void log_tick_mismatch(uint64_t start_ticks, uint8_t start_rom_bank, uint8_t start_ram_bank, struct regs *start_regs);
+static void log_tick_mismatch(uint64_t start_ticks_old_style, uint64_t start_ticks_new_style, uint8_t start_rom_bank, uint8_t start_ram_bank, struct regs *start_regs);
+
+static uint64_t ticks_for_old_calculation = 0;
 
 static void hardware_interrupt(enum InterruptType vector) {
-    uint64_t start_ticks = clockticks6502;
+    uint64_t start_ticks_old_style = ticks_for_old_calculation;
+    uint64_t start_ticks_new_style = clockticks6502;
 
     struct regs start_regs = regs;
     uint8_t start_rom_bank = memory_get_rom_bank();
     uint8_t start_ram_bank = memory_get_ram_bank();
 
-    opticks = 2; // 2 IO cycles before handling begins
+    clockticks6502 += 2; // 2 IO cycles before handling begins
+
+    ticks_for_old_calculation += 7; // consumed by CPU to process interrupt
+    if (!regs.e) ticks_for_old_calculation++;
+
     interrupt6502(vector);
 
-    clockticks6502 += 7; // consumed by CPU to process interrupt
-    if (!regs.e) clockticks6502++;
+    log_tick_mismatch(start_ticks_old_style, start_ticks_new_style, start_rom_bank, start_ram_bank, &start_regs);
 
-    log_tick_mismatch(start_ticks, start_rom_bank, start_ram_bank, &start_regs);
-
-    if (regs.is65c816) clockticks6502 = start_ticks + opticks;
     waiting = 0;
 }
 
@@ -260,7 +262,6 @@ uint8_t callexternal = 0;
 void (*loopexternal)();
 
 static void real_step6502() {
-    opticks = 0;
     uint8_t start_P = regs.status;
     regs.irq_bit_delay = false;
     opcode = read6502(regs.pc++, regs.k);
@@ -281,17 +282,17 @@ static void real_step6502() {
 
     (*addrtable[opcode])();
     (*optable[opcode])();
-    clockticks6502 += ticktable[opcode];
+    ticks_for_old_calculation += ticktable[opcode];
 
-    if (penaltyop && penaltyaddr) clockticks6502++;
-    if (memory_16bit()) clockticks6502 += penaltym;
-    if (index_16bit()) clockticks6502 += penaltyx;
-    if (penaltyn && !regs.e) clockticks6502++;
-    if (penaltye && regs.e) clockticks6502++;
-    if (penaltyd) clockticks6502 ++;
-    if (!regs.is65c816 && penaltybcd) clockticks6502++;
-    clockticks6502 += penaltyb;
-    clockticks6502 += penaltyio;
+    if (penaltyop && penaltyaddr) ticks_for_old_calculation++;
+    if (memory_16bit()) ticks_for_old_calculation += penaltym;
+    if (index_16bit()) ticks_for_old_calculation += penaltyx;
+    if (penaltyn && !regs.e) ticks_for_old_calculation++;
+    if (penaltye && regs.e) ticks_for_old_calculation++;
+    if (penaltyd) ticks_for_old_calculation ++;
+    if (!regs.is65c816 && penaltybcd) ticks_for_old_calculation++;
+    ticks_for_old_calculation += penaltyb;
+    ticks_for_old_calculation += penaltyio;
 
     instructions++;
 
@@ -303,11 +304,6 @@ static void real_step6502() {
 }
 
 void exec6502(uint32_t tickcount) {
-    while (tickcount > (uint32_t)INT_MAX) {
-        exec6502(INT_MAX);
-        tickcount -= INT_MAX;
-    }
-
     // I'm not sure this is correct. In principle an interrupt could
     // occur before tickcount passes.
 	if (waiting) {
@@ -329,16 +325,16 @@ void exec6502(uint32_t tickcount) {
     }
 }
 
-static void log_tick_mismatch(uint64_t start_ticks, uint8_t start_rom_bank, uint8_t start_ram_bank, struct regs *start_regs) {
+static void log_tick_mismatch(uint64_t start_ticks_old_style, uint64_t start_ticks_new_style, uint8_t start_rom_bank, uint8_t start_ram_bank, struct regs *start_regs) {
     static bool loggedalready[65536] = {0};
-    if (!loggedalready[opcode_addr] && clockticks6502 - start_ticks != opticks) {
+    if (!loggedalready[opcode_addr] && ticks_for_old_calculation - start_ticks_old_style != clockticks6502 - start_ticks_new_style) {
         loggedalready[opcode_addr] = true;
         char bank[3] = "--";
         if (opcode_addr >= 0xc000) snprintf(bank, 3, "%02hhX", start_rom_bank);
         else if (opcode_addr >= 0xa000) snprintf(bank, 3, "%02hhX", start_ram_bank);
         fprintf(stderr, "tick mismatch! %s:%04hX: (P=%08b E=%d X=%04hX Y=%04hX, ea=%04hX) %.3s (%02hhX) opticks = %lu, computed = %lu\n",
                 bank, opcode_addr, start_regs->status, start_regs->e, start_regs->x, start_regs->y, (uint16_t)ea,
-                mnemtable[opcode], opcode, opticks, clockticks6502 - start_ticks);
+                mnemtable[opcode], opcode, clockticks6502 - start_ticks_new_style, ticks_for_old_calculation - start_ticks_old_style);
         // fprintf(stderr, "\tpenaltyop: %d, penaltyaddr: %d, penaltym: %d, penaltyx: %d, penaltyn: %d, penaltye: %d\n", penaltyop, penaltyaddr, penaltym, penaltyx, penaltyn, penaltye);
     }
 }
@@ -355,12 +351,11 @@ void step6502() {
     uint8_t start_ram_bank = memory_get_ram_bank();
     opcode_addr = regs.pc;
 
-    uint64_t start_ticks = clockticks6502;
+    uint64_t start_ticks_old_style = ticks_for_old_calculation;
+    uint64_t start_ticks_new_style = clockticks6502;
     real_step6502();
 
-    log_tick_mismatch(start_ticks, start_rom_bank, start_ram_bank, &start_regs);
-
-    if (regs.is65c816) clockticks6502 = start_ticks + opticks;
+    log_tick_mismatch(start_ticks_old_style, start_ticks_new_style, start_rom_bank, start_ram_bank, &start_regs);
 
     clockgoal6502 = clockticks6502;
 
