@@ -124,6 +124,7 @@ extern uint8_t read6502(uint16_t address, uint8_t bank);
 extern void write6502(uint16_t address, uint8_t bank, uint8_t value);
 extern void stop6502(uint16_t address, uint8_t bank);
 extern void vp6502();
+extern bool checkIrq6502();
 extern uint8_t memory_get_ram_bank();
 extern uint8_t memory_get_rom_bank();
 
@@ -248,12 +249,12 @@ void nmi6502() {
     hardware_interrupt(INT_NMI);
 }
 
-void irq6502() {
-    bool irq_enabled = !(regs.status & FLAG_INTERRUPT);
-    if (irq_enabled ^ regs.irq_bit_delay) {
-        hardware_interrupt(INT_IRQ);
+void update_irq_state(uint64_t active_tick) {
+    bool is_active = checkIrq6502();
+    if (regs.has_irq != is_active) {
+        regs.has_irq = is_active;
+        regs.irq_tick = active_tick;
     }
-    waiting = 0;
 }
 
 uint8_t callexternal = 0;
@@ -344,6 +345,17 @@ static void log_tick_mismatch(uint64_t start_ticks, uint8_t start_rom_bank, uint
 }
 
 void step6502() {
+    update_irq_state(clockticks6502);
+    // if the irq pin was set active before the current cycle, handle the irq. or if it was set
+    // inactive on this cycle, handle the irq anyway
+    if ((regs.has_irq && regs.irq_tick < clockticks6502) || (!regs.has_irq && regs.irq_tick == clockticks6502)) {
+        bool irq_enabled = !(regs.status & FLAG_INTERRUPT);
+        if (irq_enabled != regs.irq_bit_delay) {
+            hardware_interrupt(INT_IRQ);
+        }
+        waiting = 0;
+    }
+
 	if (waiting) {
 		++clockticks6502;
 		clockgoal6502 = clockticks6502;

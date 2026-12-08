@@ -39,6 +39,9 @@ struct regs
 
     bool is65c816;
     bool irq_bit_delay;
+
+    bool has_irq;
+    uint64_t irq_tick;
 };
 
 void increment_wrap_at_page_boundary(uint16_t *value);

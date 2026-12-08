@@ -1648,7 +1648,13 @@ void emulator_step_peripherals(uint64_t base_clocks, uint64_t microstep) {
 		}
 
 		midi_serial_step(clocks);
+
+		update_irq_state(step_to);
 	}
+}
+
+bool checkIrq6502() {
+	return video_get_irq_out() || via1_irq() || (has_via2 && via2_irq()) || (ym2151_irq_support && YM_irq()) || (has_midi_card && midi_serial_irq());
 }
 
 void *
@@ -1824,11 +1830,6 @@ emulator_loop(void *param)
 		// command-line switch that's disabled by default.
 		if (ym2151_irq_support) {
 			audio_render();
-		}
-
-		if (video_get_irq_out() || via1_irq() || (has_via2 && via2_irq()) || (ym2151_irq_support && YM_irq()) || (has_midi_card && midi_serial_irq())) {
-//			printf("IRQ!\n");
-			irq6502();
 		}
 
 		if (regs.pc == 0xffff) {

@@ -163,6 +163,8 @@ void reset6502(bool c816) {
     setinterrupt();
     cleardecimal();
     regs.irq_bit_delay = false;
+    regs.has_irq = false;
+    regs.irq_tick = UINT64_MAX; // will never be <= a real clockticks6502
     waiting = 0;
 }
 

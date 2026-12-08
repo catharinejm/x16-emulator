@@ -234,6 +234,7 @@ via_step(via_t *via, uint32_t clocks)
 	// TODO Cxx pin and shift register handling
 	
 	via->registers[13] = ifr;
+	via->ticks += clocks;
 }
 
 //
