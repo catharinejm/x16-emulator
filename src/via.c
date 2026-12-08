@@ -16,6 +16,8 @@
 #include "dylib.h"
 #include "user_pins.h"
 
+extern uint64_t clockticks6502;
+
 #define CA1 (1 << 0)
 #define CA2 (1 << 1)
 #define CB1 (1 << 2)
@@ -27,6 +29,8 @@ typedef struct {
 	bool timer_running[2];
 	uint8_t cacb;
 	bool timer_loaded[2];
+	uint64_t stepped_to;
+	uint64_t irq_tick;
 } via_t;
 
 static via_t via[2];
@@ -45,6 +49,8 @@ via_init(via_t *via)
 	via->cacb = 0;
 	via->timer_loaded[0] = false;
 	via->timer_loaded[1] = false;
+	via->stepped_to = clockticks6502;
+	via->irq_tick = UINT64_MAX;
 }
 
 static void
@@ -63,6 +69,10 @@ via_clear_prb_irqs(via_t *via)
 	if ((via->registers[12] & 0b10100000) != 0b00100000) {
 		via->registers[13] &= ~0x08;
 	}
+}
+
+static bool via_irq(via_t *via) {
+	return (via->registers[13] & via->registers[14]) != 0;
 }
 
 static uint8_t
@@ -105,6 +115,7 @@ via_read(via_t *via, uint8_t reg, bool debug)
 static void
 via_write(via_t *via, uint8_t reg, uint8_t value)
 {
+	bool started_with_irq = via_irq(via);
 	switch (reg) {
 		case 0: // ORB
 			via_clear_prb_irqs(via);
@@ -153,6 +164,9 @@ via_write(via_t *via, uint8_t reg, uint8_t value)
 		default:
 			via->registers[reg] = value;
 	}
+	if (started_with_irq != via_irq(via)) {
+		via->irq_tick = via->stepped_to;
+	}
 }
 
 static void
@@ -174,6 +188,7 @@ via_step(via_t *via, uint32_t clocks)
 	// counter always update even if it's not "running"
 	cnt = via->timer_count[0];
 	tclk = clocks;
+	uint64_t irq_tick = UINT64_MAX;
 	while (tclk > 0) {
 		bool irq = false;
 		if (via->timer_loaded[0]) {
@@ -184,6 +199,7 @@ via_step(via_t *via, uint32_t clocks)
 
 			// enough ticks left to pass 0
 			irq = (tclk > reload);
+			if (irq && clocks - tclk - 1 < irq_tick) irq_tick = clocks - tclk;
 
 			// if the remaining number of ticks is at least one full wrap around, we can fast forward.
 			// reload + 2 cycles is enough to count down to 0, then 0xffff, then another reload
@@ -198,6 +214,7 @@ via_step(via_t *via, uint32_t clocks)
 		else if (cnt < tclk) {
 			irq = true;
 			tclk -= cnt + 1; // consume enough cycles to roll over to 0xffff
+			if (clocks - tclk < irq_tick) irq_tick = clocks - tclk;
 			cnt = 0xffff; // 0xffff is observable for one cycle before reload
 			via->timer_loaded[0] = true; // mark for reload next cycle
 			// NB Timer 1 always reloads from the latch, even in one-shot
@@ -233,7 +250,12 @@ via_step(via_t *via, uint32_t clocks)
 
 	// TODO Cxx pin and shift register handling
 	
+	bool already_has_irq = via_irq(via);
 	via->registers[13] = ifr;
+	if (already_has_irq != via_irq(via)) {
+		via->irq_tick = via->stepped_to + irq_tick;
+	}
+	via->stepped_to += clocks;
 }
 
 //
@@ -349,7 +371,11 @@ via1_step(unsigned clocks)
 bool
 via1_irq()
 {
-	return (via[0].registers[13] & via[0].registers[14]) != 0;
+	return via_irq(&via[0]);
+}
+
+uint64_t via1_irq_tick() {
+	return via[0].irq_tick;
 }
 
 //
@@ -511,7 +537,11 @@ via2_step(unsigned clocks)
 bool
 via2_irq()
 {
-	return (via[1].registers[13] & via[1].registers[14]) != 0;
+	return via_irq(&via[1]);
+}
+
+uint64_t via2_irq_tick() {
+	return via[1].irq_tick;
 }
 
 void
