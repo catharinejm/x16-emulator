@@ -296,9 +296,10 @@ static void real_step6502() {
 
     instructions++;
 
-    // If the irq status bit changed, but not by rti (0x40), then wait one more cycle before that
-    // new status is effective (i.e. irq6502 has no effect until one more instruction runs)
-    regs.irq_bit_delay = ((regs.status ^ start_P) & FLAG_INTERRUPT) && opcode != 0x40;
+    // If the irq status bit changed, but not by rti (0x40), brk (0x00) or cop (0x02), then wait one
+    // more cycle before that new status is effective (i.e. irq6502 has no effect until one more
+    // instruction runs)
+    regs.irq_bit_delay = ((regs.status ^ start_P) & FLAG_INTERRUPT) && (opcode != 0x40 && opcode != 0x00 && opcode != 0x02);
 
     if (callexternal) (*loopexternal)();
 }
