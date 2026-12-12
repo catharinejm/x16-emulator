@@ -483,19 +483,24 @@ static void lsr() {
 }
 
 static void nop() {
-    if (addrtable[opcode] == imm8) {
-        (void)getvalue(0); // read and discard immediate
+    if (addrtable[opcode] == imm8 || addrtable[opcode] == imm16) {
+        (void)getvalue(addrtable[opcode] == imm16); // read and discard immediate
     }
+    if (ticktable[opcode] == 1) clockticks6502--;
     switch (opcode) {
-        case 0x1C:
-        case 0x3C:
-        case 0x5C:
-        case 0x7C:
-        case 0xDC:
-        case 0xFC:
-            penaltyop = 1;
-            clockticks6502++;
-            break;
+    case 0x5C:
+        clockticks6502+=5;
+        break;
+    case 0x54:
+    case 0xD4:
+    case 0xF4:
+        clockticks6502+=2;
+        break;
+    case 0xDC:
+    case 0xFC:
+    case 0x44:
+        clockticks6502++;
+        break;
     }
 }
 
