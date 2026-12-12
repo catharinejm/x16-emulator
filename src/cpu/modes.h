@@ -16,7 +16,7 @@ static void imp() { //implied
     clockticks6502++;
 }
 
-static void imp8() { // brk / cop / wdm
+static void imp8() { // brk / cop / wdm & some 65C02 NOPs
     // clockticks6502 is incremented by reading the signature byte
 }
 
@@ -126,6 +126,11 @@ static void absx() { //absolute,X
     if (regs.is65c816 && is_RMW(opcode)) {
         penaltyaddr = 1;
     }
+    else if (!regs.is65c816 && (opcode == 0xDE /* dec */ || opcode == 0xFE /* inc */)) {
+        // despite what it says in Eyes & Lichty, the 65C02 takes a cycle penalty for inc abs,X and
+        // dec abs,X even if there's no page crossed
+        penaltyaddr = 1;
+    }
     else if (index_16bit() || startpage != (ea & 0xFF00)) { //one cycle penalty for page-crossing or 16-bit index on some opcodes
         penaltyaddr = 1;
     }
@@ -165,9 +170,19 @@ static void ind() { //indirect - used for jmp, which assumes the pointer is in b
     //      The 6502 page boundary wraparound bug does not occur on a 65C02.
     //
     //eahelp2 = (eahelp & 0xFF00) | ((eahelp + 1) & 0x00FF); //replicate 6502 page-boundary wraparound bug
+
+    // It's not documented where this extra cycle goes. I'm making a somewhat educated guess that it
+    // goes between reading the pointer address, and reading the target address based on the
+    // assumption that internally it's either implemented as JMP (ABS,X) with X forced to 0, or it
+    // falls into the JMP ABS direct logic but with the above address as the source instead of the
+    // PC. That said, I really don't know, maybe it goes at the end. Would need a signal analyzer to
+    // be sure.
+    if (!regs.is65c816) clockticks6502++;
+
     eahelp2 = (eahelp+1) & 0xFFFF;
     ea = (uint16_t)read6502(eahelp, 0);
     ea |= ((uint16_t)read6502(eahelp2, 0) << 8);
+
     regs.pc += 2;
 }
 
