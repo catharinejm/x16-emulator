@@ -162,6 +162,7 @@ void reset6502(bool c816) {
     }
     setinterrupt();
     cleardecimal();
+    regs.irq_bit_delay = false;
     waiting = 0;
 }
 
@@ -197,9 +198,9 @@ void interrupt6502(enum InterruptType vector) {
     vp6502();
 
     uint16_t vector_address = (regs.e ? 0xFFF0 : 0xFFE0) + (uint8_t) vector;
-    regs.pc = (uint16_t) read6502(vector_address, 0) | ((uint16_t) read6502(vector_address + 1, 0) << 8);
-
-    clockticks6502 += 7; // consumed by CPU to process interrupt
+    uint16_t new_pc = (uint16_t) read6502(vector_address, 0);
+    new_pc |= (uint16_t) read6502(vector_address + 1, 0) << 8;
+    regs.pc = new_pc;
 }
 
 static uint32_t addr_with_db(uint16_t addr) {
