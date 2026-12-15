@@ -48,6 +48,22 @@ struct mem_access {
 	bool is_clobber;
 };
 
+struct branch_test {
+    uint16_t pc;
+    uint8_t opcode;
+    bool did_branch;
+    bool crossed_page;
+    struct mem_access ticks[8];
+};
+
+struct arith_test {
+    uint16_t pc;
+    uint8_t opcode;
+    bool is_bcd;
+    enum REGWIDTH m;
+    enum REGWIDTH x;
+};
+
 struct instruction_test {
     bool valid; // false when this slot is empty
     uint16_t pc;
