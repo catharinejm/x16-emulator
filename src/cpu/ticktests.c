@@ -13,6 +13,7 @@
 
 extern uint8_t penaltyaddr;
 extern uint8_t opcode;
+extern uint8_t waiting;
 
 #define log(MSG, ARGS...)                       \
     do {                                        \
@@ -130,7 +131,7 @@ void write6502(uint16_t address, uint8_t bank, uint8_t value) {
 	record_access(address, ACC_WRITE);
 }
 
-void vp6502() { logln("Vector pull %04hX", regs.pc); }
+void vp6502() { /* logln("Vector pull %04hX", regs.pc); */ }
 void stop6502() { logln("HALTED!"); }
 uint8_t memory_get_ram_bank() { return 0; }
 uint8_t memory_get_rom_bank() { return 0; }
@@ -144,6 +145,21 @@ __attribute__((unused)) static uint16_t lblTEST_16BIT = 0x1117;
 
 static uint16_t RESET_ADDR = 0xFEF0;
 #define ENDTEST_PC (RESET_ADDR + 3)
+
+__attribute__((unused))
+static void dump_mem(char const *fname) {
+    {
+        int fd = open(fname, O_WRONLY | O_CREAT, 0644);
+        if (fd < 0) fail("Failed to open dump file %s - %m", fname);
+        size_t nwrt = 0;
+        while (nwrt < sizeof(TESTPROG)) {
+            ssize_t n = write(fd,TESTPROG+nwrt, sizeof(TESTPROG)-nwrt);
+            if (n < 0) fail("failed to write to dump file %s - %m", fname);
+            nwrt += n;
+        }
+        close(fd);
+    }
+}
 
 static void init_mem(uint16_t test_target) {
     memset(TESTPROG, 0, sizeof(TESTPROG));
@@ -181,8 +197,10 @@ static void init_mem(uint16_t test_target) {
     uint8_t *data = mmap(NULL, st.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
     if (data == MAP_FAILED) fail("Failed to mmap file - %m");
     close(fd);
-    memcpy(TESTPROG+0x801, data, st.st_size-2); // skip load address
+    memcpy(TESTPROG+0x801, data+2, st.st_size-2); // skip load address
     munmap(data, st.st_size);
+
+    dump_mem("mem.dump");
 }
 
 static void initialize_test(uint16_t test_proc, bool is65c816) {
@@ -200,6 +218,20 @@ static void print_ticks(struct instruction_test *test) {
         else
             logln("\t%d: IO", i);
     }
+}
+
+__attribute__((unused))
+static void print_instruction_test(struct instruction_test *test) {
+    if (test->valid) {
+        if (test->is65c816)
+            logln("65816 E=%hhu M=%d X=%d", test->e, test->m, test->x);
+        else
+            logln("65C02");
+        logln("PC=%04hX, OPCODE=%02hhX, PENALTY=%hhu, DP ALIGNED=%hhu, CYCLES=%d",
+              test->pc, test->opcode, test->penaltyaddr, test->dp_aligned, test->cycles);
+        print_ticks(test);
+    }
+    else logln("<INVALID>");
 }
 
 __attribute__((noreturn)) static void print_mismatch_and_exit(struct instruction_test *prev) {
@@ -225,7 +257,8 @@ static bool has_same_cycle_layout(struct instruction_test *lhs, struct instructi
     return true;
 }
 
-static void run_test() {
+static void run_test(uint16_t test_target, bool is65c816) {
+    initialize_test(test_target, is65c816);
     while (regs.pc != ENDTEST_PC) {
         current_test = (struct instruction_test){
             .valid = true,
@@ -238,9 +271,29 @@ static void run_test() {
         };
         start_clockticks6502 = clockticks6502;
         start_regs = regs;
+
+        if (regs.pc == 0xc35) logln("at the jmp: jmp ($%04hX)", *(uint16_t*)&TESTPROG[regs.pc+1]);
+
         step6502();
         current_test.penaltyaddr = penaltyaddr;
         current_test.opcode = opcode;
+        if (current_test.cycles > (int64_t)this_tick()) {
+            fail("ticks are bad and stuff");
+        }
+        current_test.cycles = (int)this_tick();
+        // if (opcode == 0x08 /* bra */ ||
+        //     ((opcode & 0xE0) | 0x10) == opcode /* all branches are xxx1_0000 */) {
+        //     // don't bother branches
+        //     continue;
+        // }
+        // else if (!regs.is65c816 && ((opcode & 0xF0) | 0x0F) == opcode /* bbr/bbs are all xF */) {
+        //     continue;
+        // }
+        // else
+        if (opcode == 0xCB /* wai */) {
+            waiting = 0; // there's no interrupts
+            continue;
+        }
         if (current_test.is65c816) {
             if (current_test.e) {
                 struct instruction_test *prev = &emulation_tests[opcode].ix[current_test.penaltyaddr];
@@ -264,6 +317,12 @@ static void run_test() {
             }
             if (!prev->valid) *prev = current_test;
         }
+        if (start_regs.pc == 0xc35) logln("jumped to %04hX", regs.pc);
+        if (regs.pc < test_target || (regs.pc > ENDTEST_PC && regs.pc != 0xFF00)) {
+            logln("Derailed? PC=%04hX, START PC=%04hX OPCODE=%02hhX", regs.pc, start_regs.pc, opcode);
+            // dump_mem("derail.dmp");
+            break;
+        }
     }
 }
 
@@ -272,6 +331,11 @@ int main() {
     // run_test();
     // initialize_test(lblTEST_8BIT, true);
     // run_test();
-    initialize_test(lblTEST_8BIT, false);
-    run_test();
+    // initialize_test(lblTEST_8BIT, false);
+    run_test(lblTEST_8BIT, false);
+
+    logln("normal:");
+    print_instruction_test(&c02_tests[0x90].normal);
+    logln("penalty:");
+    print_instruction_test(&c02_tests[0x90].penalty);
 }
