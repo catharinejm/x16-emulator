@@ -20,7 +20,7 @@ extern ssize_t write(int fd, void const *buf, size_t count);
 // extern uint8_t opcode;
 // extern uint8_t waiting;
 
-#include "./fake6502.c"
+#include "fake6502.c"
 
 #define log(MSG, ARGS...)                       \
     do {                                        \
