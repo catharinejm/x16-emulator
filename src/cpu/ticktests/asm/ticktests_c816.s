@@ -1,5 +1,7 @@
 .include "65816.inc"
 
+.import __CODE_START__, __ZP_START__, __ZP_SIZE__, __BSS_START__, __BSS_SIZE__
+
 .bss
 .res 252
 ABS: .res 16
@@ -9,11 +11,91 @@ ABS: .res 16
 .res 4 ;; padding so we can still access values with dp incremented
 ZP: .res 4
 .res 4 ;; this is "ZP" when D=0004
-ZPPTR: .dword ABS
-.dword ABS ;; this is ZPPTR when D=0004
+ZPPTR: .res 4
+.res 4
+PEI_TARGET: .res 4
+.res 4
 
-.proc absolute
+.assert start = __CODE_START__, error, "start must be at start of CODE memory block"
 .code
+.proc start
+    clc
+    xce
+    I16
+    ldx #0
+zpzero:
+    stz __ZP_START__, X
+    inx
+    cpx #__ZP_SIZE__
+    bcc zpzero
+
+    ldx #0
+bsszero:
+    stz __BSS_START__, X
+    inx
+    cpx #__BSS_SIZE__
+    bcc bsszero
+
+    ldx #ABS
+    stx ZPPTR
+    stx ZPPTR+4
+
+    ldx #pei_target
+    stx PEI_TARGET
+    stx PEI_TARGET+4
+
+    AI_8
+    sec
+    xce
+top:
+    jsr absolute
+    jsr absolute_jmp
+    jsr absolute_jsr
+    jsr absolute_rmw
+    jsr absolute_indx_jmp
+    jsr absolute_indx_jsr
+    jsr absolute_ind_jml
+    jsr absolute_ind_jmp
+    jsr absolute_long
+    jsr absolute_long_jml
+    jsr absolute_long_jsl
+    jsr absolute_long_x
+    jsr absolute_x
+    jsr absolute_x_rmw
+    jsr absolute_y
+    jsr accum
+    jsr block_move
+    jsr direct
+    jsr direct_rmw
+    jsr direct_indx
+    jsr direct_ind
+    jsr direct_indy
+    jsr direct_long_indy
+    jsr direct_long_ind
+    jsr direct_x
+    jsr direct_x_rmw
+    jsr direct_y
+    jsr immed
+    jsr implied
+    jsr stack_push_pull
+    jsr stack_pea
+    jsr stack_pei
+    jsr stack_per
+    jsr stack_rti
+    jsr stack_rts
+    jsr stack_rtl
+    jsr stack_rel
+    jsr stack_rel_indy
+    jsr relative
+    jsr relative_cross_branches
+
+    sec
+    xce
+    rts
+.endproc
+
+.code
+.proc absolute
     adc a:ABS
     and a:ABS
     bit a:ABS
@@ -33,20 +115,20 @@ ZPPTR: .dword ABS
     rts
 .endproc
 
-.proc absolute_jmp
 .code
+.proc absolute_jmp
     jmp :+
 :   rts
 .endproc
 
-.proc absolute_jsr
 .code
+.proc absolute_jsr
     jsr :+
 :   rts
 .endproc
 
-.proc absolute_rmw
 .code
+.proc absolute_rmw
     asl a:ABS
     dec a:ABS
     inc a:ABS
@@ -58,6 +140,7 @@ ZPPTR: .dword ABS
     rts
 .endproc
 
+.code
 .proc absolute_indx_jmp
 .data
 TARGET: .addr target
@@ -67,6 +150,7 @@ target:
     rts
 .endproc
 
+.code
 .proc absolute_indx_jsr
 .data
 TARGET: .addr target
@@ -76,6 +160,7 @@ target:
     rts
 .endproc
 
+.code
 .proc absolute_ind_jml
 .data
 TARGET: .faraddr target
@@ -85,6 +170,7 @@ target:
     rts
 .endproc
 
+.code
 .proc absolute_ind_jmp
 .data
 TARGET: .addr target
@@ -94,8 +180,8 @@ target:
     rts
 .endproc
 
-.proc absolute_long
 .code
+.proc absolute_long
     adc f:ABS
     and f:ABS
     cmp f:ABS
@@ -108,23 +194,23 @@ target:
     rts
 .endproc
 
-.proc absolute_long_jml
 .code
+.proc absolute_long_jml
     jml f:ret
 ret:
     rts
 .endproc
 
-.proc absolute_long_jsl
 .code
+.proc absolute_long_jsl
     jsl f:longret
     rts
 longret:
     rtl
 .endproc
 
-.proc absolute_long_x
 .code
+.proc absolute_long_x
     adc f:ABS,X
     and f:ABS,X
     cmp f:ABS,X
@@ -137,8 +223,8 @@ longret:
     rts
 .endproc
 
-.proc absolute_x
 .code
+.proc absolute_x
     adc a:ABS,X
     and a:ABS,X
     bit a:ABS,X
@@ -153,8 +239,8 @@ longret:
     rts
 .endproc
 
-.proc absolute_x_rmw
 .code
+.proc absolute_x_rmw
     asl a:ABS,X
     dec a:ABS,X
     inc a:ABS,X
@@ -164,8 +250,8 @@ longret:
     rts
 .endproc
 
-.proc absolute_y
 .code
+.proc absolute_y
     ldy #0
     adc a:ABS,Y
     and a:ABS,Y
@@ -179,8 +265,8 @@ longret:
     rts
 .endproc
 
-.proc accum
 .code
+.proc accum
     asl
     dec
     inc
@@ -190,8 +276,8 @@ longret:
     rts
 .endproc
 
-.proc block_move
 .code
+.proc block_move
     clc
     xce
     php
@@ -219,8 +305,8 @@ done:
 .a8
 .i8
 
-.proc direct
 .code
+.proc direct
     adc ZP
     and ZP
     bit ZP
@@ -240,8 +326,8 @@ done:
     rts
 .endproc
 
-.proc direct_rmw
 .code
+.proc direct_rmw
     asl ZP
     dec ZP
     inc ZP
@@ -253,8 +339,8 @@ done:
     rts
 .endproc
 
-.proc direct_indx
 .code
+.proc direct_indx
     adc (ZPPTR,X)
     and (ZPPTR,X)
     cmp (ZPPTR,X)
@@ -266,8 +352,8 @@ done:
     rts
 .endproc
 
-.proc direct_ind
 .code
+.proc direct_ind
     adc (ZPPTR)
     and (ZPPTR)
     cmp (ZPPTR)
@@ -279,8 +365,8 @@ done:
     rts
 .endproc
 
-.proc direct_indy
 .code
+.proc direct_indy
     adc (ZPPTR),Y
     and (ZPPTR),Y
     cmp (ZPPTR),Y
@@ -292,8 +378,8 @@ done:
     rts
 .endproc
 
-.proc direct_long_indy
 .code
+.proc direct_long_indy
     adc [ZPPTR],Y
     and [ZPPTR],Y
     cmp [ZPPTR],Y
@@ -305,8 +391,8 @@ done:
     rts
 .endproc
 
-.proc direct_long_ind
 .code
+.proc direct_long_ind
     adc [ZPPTR]
     and [ZPPTR]
     cmp [ZPPTR]
@@ -318,8 +404,8 @@ done:
     rts
 .endproc
 
-.proc direct_x
 .code
+.proc direct_x
     adc ZP,X
     and ZP,X
     bit ZP,X
@@ -334,8 +420,8 @@ done:
     rts
 .endproc
 
-.proc direct_x_rmw
 .code
+.proc direct_x_rmw
     asl ZP,X
     dec ZP,X
     inc ZP,X
@@ -345,15 +431,15 @@ done:
     rts
 .endproc
 
-.proc direct_y
 .code
+.proc direct_y
     ldx ZP, Y
     stx ZP, Y
     rts
 .endproc
 
-.proc immed
 .code
+.proc immed
 .a16 ;; 16-bit immeds will be $EAxx which will become an 8-bit immed followed by nop in 8-bit mode
 .i16
     adc #$EA00
@@ -376,42 +462,52 @@ done:
 .i8
 .endproc
 
-.proc implied
 .code
+.proc implied
+    php
     clc
     cld
     cli
     clv
+    sec
+    sed
+    sei
+    plp
+
     dex
     dey
     inx
     iny
+
     nop
-    sec
-    sed
-    sei
+
     tax
     tay
-    tcd
-    tcs
+
     tdc
+    tcd
+
     tsc
     tsx
-    txa
     txs
+    tcs
+
+    txa
     txy
     tya
     tyx
+
     xba
     xce
     xce
+
     rts
 .endproc
 
 ;; no stp or wai
 
-.proc stack_push_pull
 .code
+.proc stack_push_pull
     pha
     phb
     php
@@ -430,32 +526,30 @@ done:
     rts
 .endproc
 
-.proc stack_pea
 .code
+.proc stack_pea
     pea ret-1
 ret:
     rts
 .endproc
 
-.proc stack_pei
-.zeropage
-TARGET: .dword ret-1
-.dword ret-1 ;; and offset by 4
 .code
-    pei (TARGET)
+.proc stack_pei
+    pei (PEI_TARGET)
 ret:
     rts
 .endproc
+pei_target = stack_pei::ret
 
-.proc stack_per
 .code
+.proc stack_per
     per ret-1
 ret:
     rts
 .endproc
 
-.proc stack_rti
 .code
+.proc stack_rti
     tsc ;; save stack pointer
     phb
     pea ret
@@ -466,15 +560,15 @@ ret:
     rts
 .endproc
 
-.proc stack_rts
 .code
+.proc stack_rts
     pea ret-1
 ret:
     rts
 .endproc
 
-.proc stack_rtl
 .code
+.proc stack_rtl
     phb
     pea ret-1
     rtl
@@ -484,8 +578,8 @@ ret:
 
 ;; skip brk and cop
 
-.proc stack_rel
 .code
+.proc stack_rel
     pha
     adc 1,S
     and 1,S
@@ -499,8 +593,8 @@ ret:
     rts
 .endproc
 
-.proc stack_rel_indy
 .code
+.proc stack_rel_indy
 .a16
     lda #$EA05
     pha
@@ -566,8 +660,8 @@ ret:
 .endproc
 .assert >* = >relative, error, "relative branches cross a page boundary"
 
-.org $fde0
-.proc test_page_cross_branches
+.res $B0
+.proc relative_cross_branches
     clc
     bcc bcc_target
 bcc_source:
@@ -586,7 +680,7 @@ bvc_source:
 bvs_target:
     bra bra_target
 bra_source:
-.org $fe00
+.res 15
 bcc_target:
     sec
     bcs bcs_target
@@ -600,8 +694,7 @@ bpl_target:
     bmi bmi_target
 bmi_source:
 bvc_target:
-    lda #$7f
-    adc #1
+    sep #$40
     bvs bvs_target
 bvs_source:
 bra_target:
