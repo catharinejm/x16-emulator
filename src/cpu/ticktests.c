@@ -6,14 +6,21 @@
 #include <fcntl.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
-#include <unistd.h>
+// #include <unistd.h>
+// can't include unistd.h bc it defines brk(), and so does fake6502.c
+extern int close(int fd);
+extern ssize_t write(int fd, void const *buf, size_t count);
 
-#include "fake6502.h"
-#include "registers.h"
+// #include "fake6502.h"
+// #include "registers.h"
 
-extern uint8_t penaltyaddr;
-extern uint8_t opcode;
-extern uint8_t waiting;
+
+
+// extern uint8_t penaltyaddr;
+// extern uint8_t opcode;
+// extern uint8_t waiting;
+
+#include "./fake6502.c"
 
 #define log(MSG, ARGS...)                       \
     do {                                        \
@@ -28,7 +35,7 @@ extern uint8_t waiting;
         exit(1);                                            \
     } while (0)
 
-extern struct regs regs;
+// extern struct regs regs;
 
 enum REGWIDTH {
 	REG_16BIT = 0, // to match M/X bit in status
@@ -148,7 +155,7 @@ void write6502(uint16_t address, uint8_t bank, uint8_t value) {
 }
 
 void vp6502() { /* logln("Vector pull %04hX", regs.pc); */ }
-void stop6502() { logln("HALTED!"); }
+void stop6502(uint16_t addr, uint8_t bank) { logln("HALTED!"); }
 uint8_t memory_get_ram_bank() { return 0; }
 uint8_t memory_get_rom_bank() { return 0; }
 
