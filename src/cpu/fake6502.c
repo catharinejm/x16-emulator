@@ -223,10 +223,13 @@ void nmi6502() {
 
 void irq6502() {
     bool irq_enabled = !(regs.status & FLAG_INTERRUPT);
+    if (waiting) {
+        clockticks6502++;
+        waiting = 0;
+    }
     if (irq_enabled ^ regs.irq_bit_delay) {
         hardware_interrupt(INT_IRQ);
     }
-    waiting = 0;
 }
 
 uint8_t callexternal = 0;
