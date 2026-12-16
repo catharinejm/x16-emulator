@@ -45,36 +45,50 @@ bsszero:
     stx PEI_TARGET+4
 
     AI_8
-    sec
-    xce
+    AI_16
+    ; sec
+    ; xce
 top:
     jsr absolute
     jsr absolute_jmp
     jsr absolute_jsr
     jsr absolute_rmw
+    ldx #0
     jsr absolute_indx_jmp
+    ldx #0
     jsr absolute_indx_jsr
     jsr absolute_ind_jml
     jsr absolute_ind_jmp
     jsr absolute_long
     jsr absolute_long_jml
     jsr absolute_long_jsl
+    ldx #0
     jsr absolute_long_x
+    ldx #0
     jsr absolute_x
+    ldx #0
     jsr absolute_x_rmw
+    ldy #0
     jsr absolute_y
     jsr accum
+
     jsr block_move
     jsr direct
     jsr direct_rmw
     jsr direct_indx
     jsr direct_ind
+    ldy #0
     jsr direct_indy
+    ldy #0
     jsr direct_long_indy
     jsr direct_long_ind
+    ldx #0
     jsr direct_x
+    ldx #0
     jsr direct_x_rmw
+    ldy #0
     jsr direct_y
+
     jsr immed
     jsr implied
     jsr stack_push_pull
@@ -85,10 +99,12 @@ top:
     jsr stack_rts
     jsr stack_rtl
     jsr stack_rel
+    ldy #0
     jsr stack_rel_indy
     jsr relative
     jsr relative_cross_branches
 
+    AI_8
     sec
     xce
     rts
@@ -252,7 +268,6 @@ longret:
 
 .code
 .proc absolute_y
-    ldy #0
     adc a:ABS,Y
     and a:ABS,Y
     cmp a:ABS,Y
@@ -286,8 +301,7 @@ longret:
     lda 1,S
     and #$30
     bne done ;; don't test unless M=0 and I=0
-.a16
-.i16
+    AI_16
     lda #0
     ldx #ABS
     ldy #ABS+1
@@ -600,7 +614,6 @@ ret:
     pha
     lda #$EA00
     pha ;; addr will either be $EA00 or $0500. both are safe to write to
-    ldy #0
     adc (1,S),Y
     and (1,S),Y
     cmp (1,S),Y
@@ -618,59 +631,47 @@ ret:
 .pushseg
 .segment "BRANCHES"
 .proc relative
-    sec
+    clc
     bcc :+
-:   clc
-    bcc :+
+:   bcs :+
 :   sec
-    bcs :+
-:   clc
-    bcs :+
-
-    lda #1
+    bcc :+
+:   bcs :+
+:   tdc ;; should be 0
     beq :+
-:   lda #0
-    beq :+
-:   bmi :+
-:   dec ;; $ff
-    bmi :+
-:   inc ;; $00
-    bne :+
-:   dec ;; $ff
-    bne :+
+:   bne :+
 :   bpl :+
-:   inc ;; $00
-    bpl :+
+:   bmi :+
+:   dec
+    beq :+
+:   bne :+
+:   bpl :+
+:   bmi :+
 :   clv
     bvc :+
-:   lda #$7f
-    adc #2
+:   bvs :+
+:   sep #$40
     bvc :+
-:   clv
-    bvs :+
-:   clc
-    adc #$80
-    bvs :+
+:   bvs :+
 :
     bra :+
-:
-    brl :+
+:   brl :+
 :
     rts
 .endproc
 .assert >* = >relative, error, "relative branches cross a page boundary"
 
-.res $B0
+.res $C0
 .proc relative_cross_branches
     clc
     bcc bcc_target
 bcc_source:
 bcs_target:
-    lda #0
+    tdc
     beq beq_target
 beq_source:
 bne_target:
-    lda #0
+    tdc
     bpl bpl_target
 bpl_source:
 bmi_target:
