@@ -204,9 +204,10 @@ via_step(via_t *via, uint32_t clocks)
 			tclk--; // load takes a cycle (even when the last cycle was a manual load)
 
 			// enough ticks left to pass 0
-			if (tclk > reload) {
+			if (via->timer_running[0] && tclk > reload) {
 				irq = true;
-				if (irq_tick < tclk - reload - 1) irq_tick = tclk - reload - 1;
+				if (irq_tick < tclk - reload - 1)
+					irq_tick = tclk - reload - 1;
 			}
 
 			// if the remaining number of ticks is at least one full wrap around, we can fast forward.
@@ -222,7 +223,7 @@ via_step(via_t *via, uint32_t clocks)
 		else if (cnt < tclk) {
 			irq = true;
 			tclk -= cnt + 1; // consume enough cycles to roll over to 0xffff
-			if (irq_tick < tclk) irq_tick = tclk;
+			if (via->timer_running[0] && irq_tick < tclk) irq_tick = tclk;
 			cnt = 0xffff; // 0xffff is observable for one cycle before reload
 			via->timer_loaded[0] = true; // mark for reload next cycle
 			// NB Timer 1 always reloads from the latch, even in one-shot
