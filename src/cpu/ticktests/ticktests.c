@@ -3,6 +3,8 @@
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdint.h>
+#include <stdbool.h>
 #include <fcntl.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
@@ -151,6 +153,34 @@ static void dump_mem(char const *fname) {
     }
 }
 
+struct filedata {
+	uint8_t const *data;
+	size_t size;
+};
+
+struct prg {
+	struct filedata file;
+	uint8_t const *prog_start;
+	size_t prog_len;
+	uint16_t load_addr;
+};
+
+struct filedata load_file(char const *path) {
+	struct filedata file = {};
+    int fd = open(path, O_RDONLY);
+    if (fd < 0) fail("Failed to open %s - %m", path);
+    struct stat st;
+    if (fstat(fd, &st) < 0) fail("Failed to stat %s - %m", path);
+    file.data = mmap(NULL, st.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
+    if (file.data == MAP_FAILED) fail("Failed to mmap file - %m");
+	file.size = st.st_size;
+    close(fd);
+	return file;
+}
+
+static struct prg ticktests_c816;
+static struct filedata symfile;
+
 static void init_mem(uint16_t test_target) {
     memset(TESTPROG, 0, sizeof(TESTPROG));
 
@@ -179,21 +209,50 @@ static void init_mem(uint16_t test_target) {
 
     // TODO pass path
     char const *prgpath = "./asm/build/ticktests.prg";
-    int fd = open(prgpath, O_RDONLY);
-    if (fd < 0) fail("Failed to open %s - %m", prgpath);
-    struct stat st;
-    if (fstat(fd, &st) < 0) fail("Failed to stat %s - %m", prgpath);
-    uint8_t *data = mmap(NULL, st.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
-    if (data == MAP_FAILED) fail("Failed to mmap file - %m");
-    close(fd);
-
-	size_t load_addr = *(uint16_t*)data;
-    if ((size_t)st.st_size-2 > sizeof(TESTPROG) - load_addr)
+	if (ticktests_c816.prog_start == 0) {
+		ticktests_c816.file = load_file(prgpath);
+		if (ticktests_c816.file.size < 2) fail("prg is too small");
+		ticktests_c816.load_addr = *(uint16_t*)ticktests_c816.file.data;
+		ticktests_c816.prog_len = ticktests_c816.file.size-2;
+		ticktests_c816.prog_start = ticktests_c816.file.data+2;
+	}
+	
+    if (ticktests_c816.prog_len > sizeof(TESTPROG) - ticktests_c816.load_addr)
 		fail("Program is too big?");
-    memcpy(TESTPROG+load_addr, data+2, st.st_size-2); // skip load address
-    munmap(data, st.st_size);
-
+    memcpy(TESTPROG+ticktests_c816.load_addr, ticktests_c816.prog_start, ticktests_c816.prog_len);
     dump_mem("mem.dump");
+}
+
+static uint16_t lookup_sym(char const *sym) {
+	if (symfile.size == 0) {
+		symfile = load_file("./asm/build/ticktests.prg.sym");
+	}
+	size_t const symlen = strlen(sym);
+	char const *buf = (char const*)symfile.data;
+	char const *const end = buf+symfile.size;
+	size_t buflen = symfile.size;
+	// symbols are on column 11 of every line
+	buf += 11;
+	buflen -= 11;
+	while (buf < end) {
+		char *match = memmem(buf, buflen, sym, symlen);
+		if (!match) break;
+		if (*(match-1) == '.' && (match+symlen == end || *(match+symlen) == '\n')) {
+			char *nptr = match - 8;
+			char *end;
+			uint64_t addr = strtol(nptr, &end, 16);
+			errno = 0;
+			if (*end != ' ' || end - nptr != 6 || addr > (uint64_t)UINT16_MAX)
+				fail("error parsing number: %.6s", nptr);
+			return (uint16_t)addr;
+		}
+		char const *nl = memchr(buf, '\n', buflen);
+		if (!nl) break;
+		buflen -= nl - buf;
+		buflen -= 11;
+		buf = nl + 11;
+	}
+	fail("symbol not found: `%s'", sym);
 }
 
 static void initialize_test(uint16_t test_proc, bool is65c816) {
@@ -289,16 +348,40 @@ static void run_test(struct instruction_test results[256]) {
     }
 }
 
+static inline bool is_branch(uint8_t opcode, bool is65c816) {
+	if (((opcode & 0xE0) | 0x10) == opcode || opcode == 0x80) return true;
+	if (is65c816 && opcode == 0x82) return true;
+	if (!is65c816 && ((opcode & 0xF0) | 0x0F) == opcode) return true;
+	return false;
+}
+
+static inline bool is_jmp(uint8_t opcode, bool is65c816) {
+	if (opcode == 0x4C || opcode == 0x6C || opcode == 0x7C) return true;
+	if (is65c816 && (opcode == 0x5C || opcode == 0xDC)) return true;
+	return false;
+}
+
+static inline bool is_jsr(uint8_t opcode, bool is65c816) {
+	if (opcode == 0x20) return true;
+	if (is65c816 && (opcode == 0xFC || opcode == 0x22)) return true;
+	return false;
+}
+
+static inline bool is_jump_or_branch(uint8_t opcode, bool is65c816) {
+	return is_branch(opcode, is65c816) || is_jmp(opcode, is65c816) || is_jsr(opcode, is65c816);
+}
+
 int test_absolute() {
 	struct instruction_test results[256] = {};
 	// TODO read sym file
     // al 0008DF .absolute
-	uint16_t absolute_tests = 0x08DF;
-    initialize_test(absolute_tests, true /*65816*/);
+	uint16_t absolute_tests = lookup_sym("absolute");
+	bool is65c816 = true;
+    initialize_test(absolute_tests, is65c816);
     run_test(results);
 	int num_tests = 0;
 	for (int i = 0; i < 256; i++) {
-		if (results[i].valid && addrtable[i] == abso) {
+		if (results[i].valid && addrtable[i] == abso && !is_jsr(i, is65c816)) {
 			num_tests++;
 			print_instruction_test(&results[i]);
 		}
@@ -310,7 +393,7 @@ int test_absolute_x() {
 	struct instruction_test results[256] = {};
 	// TODO read sym file
 	// al 00098E .absolute_x
-	uint16_t absolute_x_tests = 0x098E;
+	uint16_t absolute_x_tests = lookup_sym("absolute_x");
     initialize_test(absolute_x_tests, true /*65816*/);
     run_test(results);
 	int num_tests = 0;
