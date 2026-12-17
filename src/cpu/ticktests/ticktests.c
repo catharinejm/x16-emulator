@@ -54,36 +54,71 @@ struct mem_access {
 	bool is_clobber;
 };
 
-struct branch_test {
-    uint16_t pc;
-    uint8_t opcode;
-    bool did_branch;
-    bool crossed_page;
-    struct mem_access ticks[8];
-};
 
-struct arith_test {
-    uint16_t pc;
-    uint8_t opcode;
-    bool is_bcd;
-    enum REGWIDTH m;
-    enum REGWIDTH x;
+enum PENALTYFLAGS {
+	PF_NONE = 0,
+	PF_INDEXPAGE = 1,
+	PF_DPALIGN = 2,
+	PF_BCD = 4,
 };
+#define ALL_PENALTYFLAGS (PF_NONE | PF_INDEXPAGE | PF_DPALIGN | PF_BCD)
+#define PENALTYFLAGS_BOUND (ALL_PENALTYFLAGS + 1)
+
+#define COMMON_TEST_ATTRS								\
+	{													\
+		char const *funcname;							\
+		bool is65c816;									\
+		bool e;											\
+		enum REGWIDTH m;								\
+		enum REGWIDTH x;								\
+		bool (*opcode_filter)(uint8_t, bool is65c816);	\
+	}
+
+struct common_test_attrs COMMON_TEST_ATTRS;
+
+#define HAS_COMMON_TEST_ATTRS(FIELD)				\
+	union {											\
+		struct COMMON_TEST_ATTRS;					\
+		struct common_test_attrs FIELD;				\
+	}
 
 // TODO maybe just include a copy of regs?
 struct instruction_test {
     bool valid; // false when this slot is empty
     uint16_t pc;
     uint8_t opcode;
-    bool is65c816;
-    bool e;
-    enum REGWIDTH m;
-    enum REGWIDTH x;
 	uint8_t status;
-    bool penaltyaddr;
-    bool dp_aligned; // TODO add tests for unaligned dp access
+	HAS_COMMON_TEST_ATTRS(attrs);
+	enum PENALTYFLAGS penalties;
     int cycles;
     struct mem_access ticks[16]; // 16 is enough for anything, including 2 iterations of mvn/mvp (which should only be 14)
+};
+
+struct result_batch {
+	struct instruction_test results[256];
+};
+
+struct addrmode_test {
+	bool valid;
+	HAS_COMMON_TEST_ATTRS(attrs);
+	enum PENALTYFLAGS penalties;
+	struct result_batch results;
+};
+
+struct test_group {
+	HAS_COMMON_TEST_ATTRS(attrs);
+	enum PENALTYFLAGS all_penalties;
+	// tests indexed by intersections of PENALTYFLAGS. mostly empty but even in
+	// 2026 I think I can afford to waste a few kilobytes
+	struct addrmode_test tests[PENALTYFLAGS_BOUND];
+};
+
+struct c816_batch {
+	char const *funcname;
+	enum PENALTYFLAGS all_penalties;
+	bool (*opcode_filter)(uint8_t, bool);
+	struct test_group emulation;
+	struct test_group native[4]; // indexed by MX as 2-bit number
 };
 
 static uint64_t start_clockticks6502 = 0;
@@ -292,7 +327,7 @@ static void print_instruction_test(struct instruction_test *test) {
 		disasm(test->pc, 0, TESTPROG, line, sizeof(line)-1, 0, test->status, &ea);
         logln("PC=%04hX OPCODE=%02hhX   %.*s\nPENALTY=%hhu, DP ALIGNED=%hhu, CYCLES=%d",
               test->pc, test->opcode, (int)sizeof(line), line,
-			  test->penaltyaddr, test->dp_aligned, test->cycles);
+			  !!(test->penalties & PF_INDEXPAGE), !(test->penalties & PF_DPALIGN), test->cycles);
         print_ticks(test);
     }
     else logln("<INVALID>");
@@ -306,7 +341,7 @@ __attribute__((noreturn)) static void print_mismatch_and_exit(struct instruction
           current_test.is65c816 ? "65816" : "65C02",
           current_test.opcode,
           current_test.is65c816 ? (current_test.e ? " E=1" : " E=0") : "",
-          current_test.penaltyaddr, prev->pc, current_test.pc);
+          !!(current_test.penalties & PF_INDEXPAGE), prev->pc, current_test.pc);
     logln("\nPREVIOUS TICKS:");
     print_ticks(prev);
     logln("\nCURRENT TICKS:");
@@ -323,10 +358,6 @@ static bool has_same_cycle_layout(struct instruction_test *lhs, struct instructi
 }
 
 
-struct result_batch {
-	struct instruction_test results[256];
-};
-
 static void run_test(struct result_batch *current_run) {
 	clockticks6502 = 0;
 	memset(current_run, 0, sizeof(*current_run));
@@ -339,13 +370,13 @@ static void run_test(struct result_batch *current_run) {
             .m = (regs.status & FLAG_MEMORY_WIDTH) != 0,
             .x = (regs.status & FLAG_INDEX_WIDTH) != 0,
 			.status = regs.status,
-            .dp_aligned = (regs.dp & 0x00FF) == 0,
+            .penalties = (regs.dp & 0x00FF) && PF_DPALIGN,
         };
         start_clockticks6502 = clockticks6502;
         start_regs = regs;
 
         step6502();
-        current_test.penaltyaddr = penaltyaddr;
+        if (penaltyaddr) current_test.penalties |= PF_INDEXPAGE;
         current_test.opcode = opcode;
         if (current_test.cycles > (int64_t)this_tick()) {
             fail("ticks are bad and stuff");
@@ -387,56 +418,6 @@ static inline bool is_jsr(uint8_t opcode, bool is65c816) {
 static inline bool is_jump_or_branch(uint8_t opcode, bool is65c816) {
 	return is_branch(opcode, is65c816) || is_jmp(opcode, is65c816) || is_jsr(opcode, is65c816);
 }
-
-enum PENALTYFLAGS {
-	PF_NONE = 0,
-	PF_INDEXPAGE = 1,
-	PF_DPALIGN = 2,
-	PF_BCD = 4,
-};
-#define ALL_PENALTYFLAGS (PF_NONE | PF_INDEXPAGE | PF_DPALIGN | PF_BCD)
-#define PENALTYFLAGS_BOUND (ALL_PENALTYFLAGS + 1)
-
-#define COMMON_TEST_ATTRS								\
-	{													\
-		char const *funcname;							\
-		bool is65c816;									\
-		bool e;											\
-		enum REGWIDTH m;								\
-		enum REGWIDTH x;								\
-		bool (*opcode_filter)(uint8_t, bool is65c816);	\
-	}
-
-struct common_test_attrs COMMON_TEST_ATTRS;
-
-#define HAS_COMMON_TEST_ATTRS(FIELD)			\
-	union {										\
-		struct COMMON_TEST_ATTRS;				\
-		struct common_test_attrs FIELD;			\
-	}
-
-struct addrmode_test {
-	bool valid;
-	HAS_COMMON_TEST_ATTRS(attrs);
-	enum PENALTYFLAGS penalties;
-	struct result_batch results;
-};
-
-struct test_group {
-	HAS_COMMON_TEST_ATTRS(attrs);
-	enum PENALTYFLAGS all_penalties;
-	// tests indexed by intersections of PENALTYFLAGS. mostly empty but even in
-	// 2026 I think I can afford to waste a few kilobytes
-	struct addrmode_test tests[PENALTYFLAGS_BOUND];
-};
-
-struct c816_batch {
-	char const *funcname;
-	enum PENALTYFLAGS all_penalties;
-	bool (*opcode_filter)(uint8_t, bool);
-	struct test_group emulation;
-	struct test_group native[4]; // indexed by MX as 2-bit number
-};
 
 static void run_batch(struct addrmode_test *batch) {
 	uint16_t testproc = lookup_sym(batch->funcname);
@@ -515,6 +496,18 @@ static void validate_test_group(struct test_group *group) {
 		if (!batch->valid) {
 			fail("INTERNAL ERROR: flags which should have been run wree not: func=%s, flags=%04hhb, all_penalties=%04b", group->funcname, flags, group->all_penalties);
 		}
+
+		for (int opcode = 0; opcode < 256; opcode++) {
+			struct instruction_test *optest = &batch->results.results[opcode];
+			if (!optest->valid) continue;
+			if (!group->opcode_filter(opcode, group->is65c816)) {
+				optest->valid = false;
+				continue;
+			}
+			if (memcmp(&group->attrs, &optest->attrs, sizeof(group->attrs))) {
+				fail("instruction test's attributes do not match its group's");
+			}
+		}			
 	}
 }
 
@@ -532,8 +525,12 @@ static void run_c816_batch(struct c816_batch *batch) {
 	}
 }
 
+static void print_group(struct test_group *group) {
+	
+}
+
 __attribute__((unused))
-bool abso_no_jmp(uint8_t opcode, bool is65c816) {
+static bool abso_no_jmp(uint8_t opcode, bool is65c816) {
 	return addrtable[opcode] == abso && !is_jump_or_branch(opcode, is65c816);
 }
 
@@ -543,7 +540,10 @@ static int test_absolute() {
 	init_c816_batch(&batch, funcname, PF_NONE | PF_BCD, abso_no_jmp);
 	run_c816_batch(&batch);
 	validate_c816_batch(&batch);
-	return 0;
+
+	print_group(&batch.emulation);
+
+	return 69420;
 }
 
 // static int test_absolute_x() {
