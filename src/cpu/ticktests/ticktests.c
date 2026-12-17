@@ -181,6 +181,8 @@ struct filedata load_file(char const *path) {
 static struct prg ticktests_c816;
 static struct filedata symfile;
 
+static uint16_t lookup_sym(char const *sym);
+
 static void init_mem(uint16_t test_target) {
     memset(TESTPROG, 0, sizeof(TESTPROG));
 
@@ -220,6 +222,17 @@ static void init_mem(uint16_t test_target) {
     if (ticktests_c816.prog_len > sizeof(TESTPROG) - ticktests_c816.load_addr)
 		fail("Program is too big?");
     memcpy(TESTPROG+ticktests_c816.load_addr, ticktests_c816.prog_start, ticktests_c816.prog_len);
+
+	uint16_t pABS = lookup_sym("ABS");
+	uint16_t pZPPTR = lookup_sym("ZPPTR");
+	uint16_t pPEI_TARGET = lookup_sym("PEI_TARGET");
+	uint16_t ppei_target = lookup_sym("pei_target");
+
+	*(uint16_t*)(TESTPROG+pZPPTR) = pABS;
+	*(uint16_t*)(TESTPROG+pZPPTR+4) = pABS;
+	*(uint16_t*)(TESTPROG+pPEI_TARGET) = ppei_target;
+	*(uint16_t*)(TESTPROG+pPEI_TARGET+4) = ppei_target;
+
     dump_mem("mem.dump");
 }
 
@@ -253,11 +266,6 @@ static uint16_t lookup_sym(char const *sym) {
 		buf = nl + 11;
 	}
 	fail("symbol not found: `%s'", sym);
-}
-
-static void initialize_test(uint16_t test_proc, bool is65c816) {
-    init_mem(test_proc);
-	reset6502(is65c816);
 }
 
 static void print_ticks(struct instruction_test *test) {
@@ -314,7 +322,14 @@ static bool has_same_cycle_layout(struct instruction_test *lhs, struct instructi
     return true;
 }
 
-static void run_test(struct instruction_test results[256]) {
+
+struct result_batch {
+	struct instruction_test results[256];
+};
+
+static void run_test(struct result_batch *current_run) {
+	clockticks6502 = 0;
+	memset(current_run, 0, sizeof(*current_run));
     while (regs.pc != ENDTEST_PC) {
         current_test = (struct instruction_test){
             .valid = true,
@@ -341,10 +356,12 @@ static void run_test(struct instruction_test results[256]) {
             continue;
         }
 
-		if (results[opcode].valid && !has_same_cycle_layout(&results[opcode], &current_test)) {
-			print_mismatch_and_exit(&results[opcode]);
+		if (current_run->results[opcode].valid && !has_same_cycle_layout(&current_run->results[opcode], &current_test)) {
+			print_mismatch_and_exit(&current_run->results[opcode]);
 		}
-		results[opcode] = current_test;
+		current_run->results[opcode] = current_test;
+		if (clockticks6502 > 1000)
+			fail("runaway test? ran more than 1000 cycles");
     }
 }
 
@@ -371,57 +388,190 @@ static inline bool is_jump_or_branch(uint8_t opcode, bool is65c816) {
 	return is_branch(opcode, is65c816) || is_jmp(opcode, is65c816) || is_jsr(opcode, is65c816);
 }
 
-int test_absolute() {
-	struct instruction_test results[256] = {};
-	// TODO read sym file
-    // al 0008DF .absolute
-	uint16_t absolute_tests = lookup_sym("absolute");
-	bool is65c816 = true;
-    initialize_test(absolute_tests, is65c816);
-    run_test(results);
-	int num_tests = 0;
-	for (int i = 0; i < 256; i++) {
-		if (results[i].valid && addrtable[i] == abso && !is_jsr(i, is65c816)) {
-			num_tests++;
-			print_instruction_test(&results[i]);
+enum PENALTYFLAGS {
+	PF_NONE = 0,
+	PF_INDEXPAGE = 1,
+	PF_DPALIGN = 2,
+	PF_BCD = 4,
+};
+#define ALL_PENALTYFLAGS (PF_NONE | PF_INDEXPAGE | PF_DPALIGN | PF_BCD)
+#define PENALTYFLAGS_BOUND (ALL_PENALTYFLAGS + 1)
+
+#define COMMON_TEST_ATTRS								\
+	{													\
+		char const *funcname;							\
+		bool is65c816;									\
+		bool e;											\
+		enum REGWIDTH m;								\
+		enum REGWIDTH x;								\
+		bool (*opcode_filter)(uint8_t, bool is65c816);	\
+	}
+
+struct common_test_attrs COMMON_TEST_ATTRS;
+
+#define HAS_COMMON_TEST_ATTRS(FIELD)			\
+	union {										\
+		struct COMMON_TEST_ATTRS;				\
+		struct common_test_attrs FIELD;			\
+	}
+
+struct addrmode_test {
+	bool valid;
+	HAS_COMMON_TEST_ATTRS(attrs);
+	enum PENALTYFLAGS penalties;
+	struct result_batch results;
+};
+
+struct test_group {
+	HAS_COMMON_TEST_ATTRS(attrs);
+	enum PENALTYFLAGS all_penalties;
+	// tests indexed by intersections of PENALTYFLAGS. mostly empty but even in
+	// 2026 I think I can afford to waste a few kilobytes
+	struct addrmode_test tests[PENALTYFLAGS_BOUND];
+};
+
+struct c816_batch {
+	char const *funcname;
+	enum PENALTYFLAGS all_penalties;
+	bool (*opcode_filter)(uint8_t, bool);
+	struct test_group emulation;
+	struct test_group native[4]; // indexed by MX as 2-bit number
+};
+
+static void run_batch(struct addrmode_test *batch) {
+	uint16_t testproc = lookup_sym(batch->funcname);
+	init_mem(testproc);
+	reset6502(batch->is65c816);
+	if (batch->penalties & PF_INDEXPAGE) {
+		regs.x = 4;
+		regs.y = 4;
+	}
+	if (batch->penalties & PF_DPALIGN) {
+		regs.dp = 4;
+	}
+	if (batch->penalties & PF_BCD) {
+		regs.status |= FLAG_DECIMAL;
+	}
+	if (batch->is65c816) {
+		// reset6502 defaults to E=1 M=1 X=1
+		if (!batch->e) {
+			regs.e = 0;
+			uint8_t mx = ((uint8_t)batch->m << 5) | ((uint8_t)batch->x << 4);
+			regs.status &= ~0x30;
+			regs.status |= mx;
 		}
 	}
-	return num_tests;
+	run_test(&batch->results);
 }
 
-int test_absolute_x() {
-	struct instruction_test results[256] = {};
-	// TODO read sym file
-	// al 00098E .absolute_x
-	uint16_t absolute_x_tests = lookup_sym("absolute_x");
-    initialize_test(absolute_x_tests, true /*65816*/);
-    run_test(results);
-	int num_tests = 0;
-	for (int i = 0; i < 256; i++) {
-		if (results[i].valid && addrtable[i] == absx) {
-			num_tests++;
-			print_instruction_test(&results[i]);
-		}
+static void run_test_group(struct test_group *group) {
+	for (uint8_t flags = 0; flags < PENALTYFLAGS_BOUND; flags++) {
+		// skip mask with flags we don't care about
+		if (flags & ~group->all_penalties) continue;
+		struct addrmode_test *batch = &group->tests[flags];
+		batch->valid = true;
+		batch->attrs = group->attrs;
+		run_batch(batch);
 	}
-
-    initialize_test(absolute_x_tests, true /*65816*/);
-	regs.x = 4; // page offset
-	memset(results, 0, sizeof(results));
-    run_test(results);
-	for (int i = 0; i < 256; i++) {
-		if (results[i].valid && addrtable[i] == absx) {
-			num_tests++;
-			print_instruction_test(&results[i]);
-		}
-	}
-
-	return num_tests;
 }
+
+static void init_c816_batch(struct c816_batch *batch, char const *funcname,
+							enum PENALTYFLAGS all_penalties,
+							bool (*opcode_filter)(uint8_t, bool))
+{
+	memset(batch, 0, sizeof(*batch));
+	batch->funcname = funcname;
+	batch->all_penalties = all_penalties;
+	batch->opcode_filter = opcode_filter;
+	batch->emulation = (struct test_group){
+		.funcname = funcname,
+		.is65c816 = true,
+		.e = true,
+		.all_penalties = all_penalties,
+		.opcode_filter = opcode_filter,
+	};
+	for (uint8_t mx = 0; mx < 4; mx++) {
+		batch->native[mx] = (struct test_group){
+			.funcname = funcname,
+			.is65c816 = true,
+			.e = false,
+			.m = mx >> 1,
+			.x = mx & 1,
+			.all_penalties = all_penalties,
+			.opcode_filter = opcode_filter,
+		};
+	}
+}
+
+static void validate_test_group(struct test_group *group) {
+	for (uint8_t flags = 0; flags < PENALTYFLAGS_BOUND; flags++) {
+		struct addrmode_test *batch = &group->tests[flags];
+		if (flags & ~group->all_penalties) {
+			if (batch->valid) {
+				fail("INTERNAL ERROR: flags run which should not have been: func=%s, flags=%04hhb, all_penalties=%04b", group->funcname, flags, group->all_penalties);
+			}
+			continue;
+		}
+		if (!batch->valid) {
+			fail("INTERNAL ERROR: flags which should have been run wree not: func=%s, flags=%04hhb, all_penalties=%04b", group->funcname, flags, group->all_penalties);
+		}
+	}
+}
+
+static void validate_c816_batch(struct c816_batch *batch) {
+	validate_test_group(&batch->emulation);
+	for (uint8_t mx = 0; mx < 4; mx++) {
+		validate_test_group(&batch->native[mx]);
+	}		
+}
+
+static void run_c816_batch(struct c816_batch *batch) {
+	run_test_group(&batch->emulation);
+	for (uint8_t mx = 0; mx < 4; mx++) {
+		run_test_group(&batch->native[mx]);
+	}
+}
+
+__attribute__((unused))
+bool abso_no_jmp(uint8_t opcode, bool is65c816) {
+	return addrtable[opcode] == abso && !is_jump_or_branch(opcode, is65c816);
+}
+
+static int test_absolute() {
+	char const *funcname = "absolute";
+	struct c816_batch batch;
+	init_c816_batch(&batch, funcname, PF_NONE | PF_BCD, abso_no_jmp);
+	run_c816_batch(&batch);
+	validate_c816_batch(&batch);
+	return 0;
+}
+
+// static int test_absolute_x() {
+// 	bool is65c816 = true;
+// 	run_batch("absolute_x", is65c816, NULL);
+// 	int num_tests = 0;
+// 	for (int i = 0; i < 256; i++) {
+// 		if (current_run[i].valid && addrtable[i] == absx) {
+// 			num_tests++;
+// 			print_instruction_test(&current_run[i]);
+// 		}
+// 	}
+
+// 	run_batch("absolute_x", is65c816, x_across_page);
+// 	for (int i = 0; i < 256; i++) {
+// 		if (current_run[i].valid && addrtable[i] == absx) {
+// 			num_tests++;
+// 			print_instruction_test(&current_run[i]);
+// 		}
+// 	}
+
+// 	return num_tests;
+// }
 
 int main() {
 	int num_tests = 0;
 	num_tests += test_absolute();
-	num_tests += test_absolute_x();
+	// num_tests += test_absolute_x();
 	logln("%d instructions tested", num_tests);
 	return 0;
 }

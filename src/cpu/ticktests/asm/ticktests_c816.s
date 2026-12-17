@@ -557,7 +557,7 @@ ret:
 ret:
     rts
 .endproc
-pei_target = stack_pei::ret
+pei_target := stack_pei::ret
 
 .code
 .proc stack_per
