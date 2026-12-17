@@ -23,8 +23,12 @@ build: $(EXE)
 build-emulator:
 	$(MAKE) -C ../../.. -j$(shell nprocs)
 
+.PHONY: build-asm
+build-asm:
+	$(MAKE) -C asm
+
 .PHONY: run
-run: $(EXE) build-emulator
+run: $(EXE) build-emulator build-asm
 	@./$(EXE) $(ARGS)
 
 .PHONY: clean
