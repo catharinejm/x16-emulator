@@ -13,6 +13,8 @@ extern ssize_t write(int fd, void const *buf, size_t count);
 
 #include "fake6502.c"
 
+#include "../../disasm.h"
+
 #define log(MSG, ARGS...)                       \
     do {                                        \
         fprintf(stderr, MSG, ##ARGS);           \
@@ -25,6 +27,12 @@ extern ssize_t write(int fd, void const *buf, size_t count);
         logln("%s:%d: " MSG, __FILE__, __LINE__, ##ARGS);   \
         exit(1);                                            \
     } while (0)
+
+#ifdef assert
+#undef assert
+#endif
+#define assert(EXPR) \
+	fail("Assertion failed: %s", #EXPR);
 
 enum REGWIDTH {
 	REG_16BIT = 0, // to match M/X bit in status
@@ -60,6 +68,7 @@ struct arith_test {
     enum REGWIDTH x;
 };
 
+// TODO maybe just include a copy of regs?
 struct instruction_test {
     bool valid; // false when this slot is empty
     uint16_t pc;
@@ -68,6 +77,7 @@ struct instruction_test {
     bool e;
     enum REGWIDTH m;
     enum REGWIDTH x;
+	uint8_t status;
     bool penaltyaddr;
     bool dp_aligned; // TODO add tests for unaligned dp access
     int cycles;
@@ -83,7 +93,10 @@ static struct regs start_regs = {};
 static struct instruction_test current_test;
 
 static void record_access(uint16_t address, enum ACCESS_TYPE acctype) {
-	assert(this_tick() < 16);
+	// assert(this_tick() < 16);
+	if (this_tick() >= 16) {
+		fail("this_tick()=%lu, clockticks6502=%lu, start_clockticks6502=%lu", this_tick(), clockticks6502, start_clockticks6502);
+	}
 
     bool is_clobber = current_test.cycles >= (int)this_tick();
     current_test.ticks[this_tick()-1] = (struct mem_access){
@@ -97,10 +110,16 @@ static void record_access(uint16_t address, enum ACCESS_TYPE acctype) {
 
 static uint8_t TESTPROG[0x10000];
 
-uint8_t read6502(uint16_t address, uint8_t bank) {
-	clockticks6502++;
-	record_access(address, ACC_READ);
+uint8_t real_read6502(uint16_t address, uint8_t bank, bool debugOn, int16_t x16Bank) {
+	if (!debugOn) {
+		clockticks6502++;
+		record_access(address, ACC_READ);
+	}
     return TESTPROG[address];
+}
+
+uint8_t read6502(uint16_t addr, uint8_t bank) {
+	return real_read6502(addr, bank, false, 0);
 }
 
 void write6502(uint16_t address, uint8_t bank, uint8_t value) {
@@ -196,16 +215,21 @@ static void print_ticks(struct instruction_test *test) {
 
 __attribute__((unused))
 static void print_instruction_test(struct instruction_test *test) {
+	static char line[16] = "";
     if (test->valid) {
         if (test->is65c816)
             logln("65816 E=%hhu M=%d X=%d", test->e, test->m, test->x);
         else
             logln("65C02");
-        logln("PC=%04hX, OPCODE=%02hhX, PENALTY=%hhu, DP ALIGNED=%hhu, CYCLES=%d",
-              test->pc, test->opcode, test->penaltyaddr, test->dp_aligned, test->cycles);
+		int32_t ea;
+		disasm(test->pc, 0, TESTPROG, line, sizeof(line)-1, 0, test->status, &ea);
+        logln("PC=%04hX OPCODE=%02hhX   %.*s\nPENALTY=%hhu, DP ALIGNED=%hhu, CYCLES=%d",
+              test->pc, test->opcode, (int)sizeof(line), line,
+			  test->penaltyaddr, test->dp_aligned, test->cycles);
         print_ticks(test);
     }
     else logln("<INVALID>");
+	logln("");
 }
 
 __attribute__((noreturn)) static void print_mismatch_and_exit(struct instruction_test *prev) {
@@ -240,6 +264,7 @@ static void run_test(struct instruction_test results[256]) {
             .e = regs.e,
             .m = (regs.status & FLAG_MEMORY_WIDTH) != 0,
             .x = (regs.status & FLAG_INDEX_WIDTH) != 0,
+			.status = regs.status,
             .dp_aligned = (regs.dp & 0x00FF) == 0,
         };
         start_clockticks6502 = clockticks6502;

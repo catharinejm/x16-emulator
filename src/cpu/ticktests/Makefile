@@ -1,12 +1,17 @@
 SOURCES = ticktests.c
-OBJECTS = $(patsubst %.c,build/%.o,$(SOURCES))
-INCLUDES = $(wildcard ../*.h) $(wildcard ../*.c)
+X16SOURCES = ../../disasm.c
+OBJECTS = $(patsubst %.c,build/%.o,$(SOURCES)) $(patsubst ../../%.c,build/%.o,$(X16SOURCES))
+INCLUDES = $(wildcard ../*.h) $(wildcard ../*.c) $(wildcard ../../*.h)
 CFLAGS = -I../ -std=gnu23 -D_GNU_SOURCE -g -Og -Wall -Wextra -Werror -Wno-unused-parameter
 EXE = build/ticktests
 
 build/%.o: %.c $(INCLUDES)
 	@mkdir -p build/
 	gcc $(CFLAGS) -o $@ -c $<
+
+build/%.o: ../../%.c
+	@mkdir -p build/
+	gcc $(CFLAGS) -I./fake_sdl -Wno-discarded-qualifiers -o $@ -c $<
 
 $(EXE): $(OBJECTS)
 	gcc $(CFLAGS) -o $@ $^
@@ -21,3 +26,7 @@ build-emulator:
 .PHONY: run
 run: $(EXE) build-emulator
 	@./$(EXE) $(ARGS)
+
+.PHONY: clean
+clean:
+	rm -rfv build/
