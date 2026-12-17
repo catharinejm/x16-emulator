@@ -289,7 +289,7 @@ static void run_test(struct instruction_test results[256]) {
     }
 }
 
-int main() {
+int test_absolute() {
 	struct instruction_test results[256] = {};
 	// TODO read sym file
     // al 0008DF .absolute
@@ -303,6 +303,42 @@ int main() {
 			print_instruction_test(&results[i]);
 		}
 	}
+	return num_tests;
+}
+
+int test_absolute_x() {
+	struct instruction_test results[256] = {};
+	// TODO read sym file
+	// al 00098E .absolute_x
+	uint16_t absolute_x_tests = 0x098E;
+    initialize_test(absolute_x_tests, true /*65816*/);
+    run_test(results);
+	int num_tests = 0;
+	for (int i = 0; i < 256; i++) {
+		if (results[i].valid && addrtable[i] == absx) {
+			num_tests++;
+			print_instruction_test(&results[i]);
+		}
+	}
+
+    initialize_test(absolute_x_tests, true /*65816*/);
+	regs.x = 4; // page offset
+	memset(results, 0, sizeof(results));
+    run_test(results);
+	for (int i = 0; i < 256; i++) {
+		if (results[i].valid && addrtable[i] == absx) {
+			num_tests++;
+			print_instruction_test(&results[i]);
+		}
+	}
+
+	return num_tests;
+}
+
+int main() {
+	int num_tests = 0;
+	num_tests += test_absolute();
+	num_tests += test_absolute_x();
 	logln("%d instructions tested", num_tests);
 	return 0;
 }
