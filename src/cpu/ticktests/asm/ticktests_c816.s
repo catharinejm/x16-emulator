@@ -104,8 +104,9 @@ top:
     jsr stack_rel
     ldy #0
     jsr stack_rel_indy
-    jsr relative
-    jsr relative_cross_branches
+    jsr relative_nottaken
+    jsr relative_taken
+    jsr relative_cross_page
 
     AI_8
     sec
@@ -632,40 +633,42 @@ ret:
 .a8
 
 .pushseg
-.segment "BRANCHES"
-.proc relative
-    clc
-    bcc :+
-:   bcs :+
-:   sec
-    bcc :+
-:   bcs :+
-:   tdc ;; should be 0
-    beq :+
-:   bne :+
-:   bpl :+
-:   bmi :+
-:   dec
-    beq :+
-:   bne :+
-:   bpl :+
-:   bmi :+
-:   clv
-    bvc :+
-:   bvs :+
-:   sep #$40
-    bvc :+
-:   bvs :+
+.segment "BR_NOCROSS"
+.proc relative_nottaken
+    rep #$C3 ;; clear N, V, Z, C
+    bmi :+ ;; branch if N=1
+:   bvs :+ ;; branch if V=1
+:   beq :+ ;; branch if Z=1
+:   bcs :+ ;; branch if C=1
+:
+    sep #$C3 ;; set N, V, Z, C    
+    bpl :+ ;; branch if N=0
+:   bvc :+ ;; branch if V=0
+:   bne :+ ;; branch if Z=0
+:   bcc :+ ;; branch if C=0
+:   rts
+.endproc
+
+.proc relative_taken
+    sep #$C3 ;; set N, V, Z, C    
+    bmi :+ ;; branch if N=1
+:   bvs :+ ;; branch if V=1
+:   beq :+ ;; branch if Z=1
+:   bcs :+ ;; branch if C=1
+:
+    rep #$C3 ;; clear N, V, Z, C    
+    bpl :+ ;; branch if N=0
+:   bvc :+ ;; branch if V=0
+:   bne :+ ;; branch if Z=0
+:   bcc :+ ;; branch if C=0
 :
     bra :+
 :   brl :+
-:
-    rts
+:   rts
 .endproc
-.assert >* = >relative, error, "relative branches cross a page boundary"
 
-.res $C0
-.proc relative_cross_branches
+.segment "BR_CROSS"
+.proc relative_cross_page
     clc
     bcc bcc_target
 bcc_source:
@@ -684,7 +687,7 @@ bvc_source:
 bvs_target:
     bra bra_target
 bra_source:
-.res 15
+.res 20
 bcc_target:
     sec
     bcs bcs_target
@@ -713,6 +716,7 @@ bra_target:
 .assert .hibyte(bvc_target) <> .hibyte(bvc_source), error, "bvc does not cross page"
 .assert .hibyte(bvs_target) <> .hibyte(bvs_source), error, "bvs does not cross page"
 .assert .hibyte(bra_target) <> .hibyte(bra_source), error, "bra does not cross page"
+
 .endproc
 
 .popseg
