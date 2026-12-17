@@ -2,6 +2,9 @@
 
 .import __CODE_START__, __ZP_START__, __ZP_SIZE__, __BSS_START__, __BSS_SIZE__
 
+.segment "ADDRTAG"
+.addr __CODE_START__
+
 .bss
 .res 252
 ABS: .res 16

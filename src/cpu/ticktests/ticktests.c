@@ -11,15 +11,6 @@
 extern int close(int fd);
 extern ssize_t write(int fd, void const *buf, size_t count);
 
-// #include "fake6502.h"
-// #include "registers.h"
-
-
-
-// extern uint8_t penaltyaddr;
-// extern uint8_t opcode;
-// extern uint8_t waiting;
-
 #include "fake6502.c"
 
 #define log(MSG, ARGS...)                       \
@@ -34,8 +25,6 @@ extern ssize_t write(int fd, void const *buf, size_t count);
         logln("%s:%d: " MSG, __FILE__, __LINE__, ##ARGS);   \
         exit(1);                                            \
     } while (0)
-
-// extern struct regs regs;
 
 enum REGWIDTH {
 	REG_16BIT = 0, // to match M/X bit in status
@@ -85,40 +74,6 @@ struct instruction_test {
     struct mem_access ticks[16]; // 16 is enough for anything, including 2 iterations of mvn/mvp (which should only be 14)
 };
 
-struct c02_test {
-    union {
-        struct {
-            struct instruction_test normal;
-            struct instruction_test penalty;
-        };
-        struct instruction_test ix[2];
-    };
-};
-
-struct emulation_test {
-    union {
-        struct {
-            struct instruction_test normal;
-            struct instruction_test penalty;
-        };
-        struct instruction_test ix[2];
-    };
-};
-
-struct native_test {
-    union {
-        struct {
-            struct instruction_test normal[2][2]; // indexed by M, X
-            struct instruction_test penalty[2][2];
-        };
-        struct instruction_test ix[2][2][2];
-    };
-};
-
-struct c02_test c02_tests[256];
-struct emulation_test emulation_tests[256];
-struct native_test native_tests[256];
-
 static uint64_t start_clockticks6502 = 0;
 
 static inline uint64_t this_tick() { return clockticks6502 - start_clockticks6502; }
@@ -158,13 +113,6 @@ void vp6502() { /* logln("Vector pull %04hX", regs.pc); */ }
 void stop6502(uint16_t addr, uint8_t bank) { logln("HALTED!"); }
 uint8_t memory_get_ram_bank() { return 0; }
 uint8_t memory_get_rom_bank() { return 0; }
-
-// TODO read these from .prg
-__attribute__((unused)) static uint16_t lblSTART = 0x84e;
-//  al 000B0F .test_8bit
-__attribute__((unused)) static uint16_t lblTEST_8BIT = 0xb0f;
-// al 001117 .test_c816_16bit
-__attribute__((unused)) static uint16_t lblTEST_16BIT = 0x1117;
 
 static uint16_t RESET_ADDR = 0xFEF0;
 #define ENDTEST_PC (RESET_ADDR + 3)
@@ -211,16 +159,19 @@ static void init_mem(uint16_t test_target) {
     *(uint16_t*)(TESTPROG+0xFFE4) = 0xFF00;   // COP
 
     // TODO pass path
-    char const *prgpath = "../../../apps/cycletest/build/cycletest.prg";
+    char const *prgpath = "./asm/build/ticktests.prg";
     int fd = open(prgpath, O_RDONLY);
     if (fd < 0) fail("Failed to open %s - %m", prgpath);
     struct stat st;
     if (fstat(fd, &st) < 0) fail("Failed to stat %s - %m", prgpath);
-    if ((size_t)st.st_size > sizeof(TESTPROG) - 0x7ff) fail("Program is too big?");
     uint8_t *data = mmap(NULL, st.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
     if (data == MAP_FAILED) fail("Failed to mmap file - %m");
     close(fd);
-    memcpy(TESTPROG+0x801, data+2, st.st_size-2); // skip load address
+
+	size_t load_addr = *(uint16_t*)data;
+    if ((size_t)st.st_size-2 > sizeof(TESTPROG) - load_addr)
+		fail("Program is too big?");
+    memcpy(TESTPROG+load_addr, data+2, st.st_size-2); // skip load address
     munmap(data, st.st_size);
 
     dump_mem("mem.dump");
@@ -280,22 +231,19 @@ static bool has_same_cycle_layout(struct instruction_test *lhs, struct instructi
     return true;
 }
 
-static void run_test(uint16_t test_target, bool is65c816) {
-    initialize_test(test_target, is65c816);
+static void run_test(struct instruction_test results[256]) {
     while (regs.pc != ENDTEST_PC) {
         current_test = (struct instruction_test){
             .valid = true,
             .pc = regs.pc,
             .is65c816 = regs.is65c816,
             .e = regs.e,
-            .m = regs.status & FLAG_MEMORY_WIDTH,
-            .x = regs.status & FLAG_INDEX_WIDTH,
+            .m = (regs.status & FLAG_MEMORY_WIDTH) != 0,
+            .x = (regs.status & FLAG_INDEX_WIDTH) != 0,
             .dp_aligned = (regs.dp & 0x00FF) == 0,
         };
         start_clockticks6502 = clockticks6502;
         start_regs = regs;
-
-        if (regs.pc == 0xc35) logln("at the jmp: jmp ($%04hX)", *(uint16_t*)&TESTPROG[regs.pc+1]);
 
         step6502();
         current_test.penaltyaddr = penaltyaddr;
@@ -304,61 +252,32 @@ static void run_test(uint16_t test_target, bool is65c816) {
             fail("ticks are bad and stuff");
         }
         current_test.cycles = (int)this_tick();
-        // if (opcode == 0x08 /* bra */ ||
-        //     ((opcode & 0xE0) | 0x10) == opcode /* all branches are xxx1_0000 */) {
-        //     // don't bother branches
-        //     continue;
-        // }
-        // else if (!regs.is65c816 && ((opcode & 0xF0) | 0x0F) == opcode /* bbr/bbs are all xF */) {
-        //     continue;
-        // }
-        // else
         if (opcode == 0xCB /* wai */) {
             waiting = 0; // there's no interrupts
             continue;
         }
-        if (current_test.is65c816) {
-            if (current_test.e) {
-                struct instruction_test *prev = &emulation_tests[opcode].ix[current_test.penaltyaddr];
-                if (prev->valid && !has_same_cycle_layout(prev, &current_test)) {
-                    print_mismatch_and_exit(prev);
-                }
-                if (!prev->valid) *prev = current_test;
-            }
-            else {
-                struct instruction_test *prev = &native_tests[opcode].ix[current_test.penaltyaddr][current_test.m][current_test.x];
-                if (prev->valid && !has_same_cycle_layout(prev, &current_test)) {
-                    print_mismatch_and_exit(prev);
-                }
-                if (!prev->valid) *prev = current_test;
-            }
-        }
-        else {
-            struct instruction_test *prev = &c02_tests[opcode].ix[current_test.penaltyaddr];
-            if (prev->valid && !has_same_cycle_layout(prev, &current_test)) {
-                print_mismatch_and_exit(prev);
-            }
-            if (!prev->valid) *prev = current_test;
-        }
-        if (start_regs.pc == 0xc35) logln("jumped to %04hX", regs.pc);
-        if (regs.pc < test_target || (regs.pc > ENDTEST_PC && regs.pc != 0xFF00)) {
-            logln("Derailed? PC=%04hX, START PC=%04hX OPCODE=%02hhX", regs.pc, start_regs.pc, opcode);
-            // dump_mem("derail.dmp");
-            break;
-        }
+
+		if (results[opcode].valid && !has_same_cycle_layout(&results[opcode], &current_test)) {
+			print_mismatch_and_exit(&results[opcode]);
+		}
+		results[opcode] = current_test;
     }
 }
 
 int main() {
-    // initialize_test(lblTEST_16BIT, true);
-    // run_test();
-    // initialize_test(lblTEST_8BIT, true);
-    // run_test();
-    // initialize_test(lblTEST_8BIT, false);
-    run_test(lblTEST_8BIT, false);
-
-    logln("normal:");
-    print_instruction_test(&c02_tests[0x90].normal);
-    logln("penalty:");
-    print_instruction_test(&c02_tests[0x90].penalty);
+	struct instruction_test results[256] = {};
+	// TODO read sym file
+    // al 0008DF .absolute
+	uint16_t absolute_tests = 0x08DF;
+    initialize_test(absolute_tests, true /*65816*/);
+    run_test(results);
+	int num_tests = 0;
+	for (int i = 0; i < 256; i++) {
+		if (results[i].valid && addrtable[i] == abso) {
+			num_tests++;
+			print_instruction_test(&results[i]);
+		}
+	}
+	logln("%d instructions tested", num_tests);
+	return 0;
 }

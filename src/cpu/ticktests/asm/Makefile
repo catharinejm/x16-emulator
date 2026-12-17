@@ -27,7 +27,7 @@ RUN_ARGS = -fsroot build/ -c816 -via2 -bas <(echo -en 'BLOAD"TICKTESTS.PRG",8,1,
 
 .PHONY: x16emu
 x16emu:
-	$(MAKE) -C $(X16_ROOT)/x16-emulator -j$(shell nproc) BUILD_TYPE=Release ARGS=
+	#$(MAKE) -C $(X16_ROOT)/x16-emulator -j$(shell nproc) BUILD_TYPE=Release ARGS=
 
 .PHONY: run
 run: $(PRG) x16emu
