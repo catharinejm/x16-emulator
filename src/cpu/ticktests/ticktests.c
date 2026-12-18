@@ -21,6 +21,8 @@ extern ssize_t write(int fd, void const *buf, size_t count);
 #define zalloc_obj(TYP) zalloc(sizeof(TYP))
 #define zalloc_arr(N, TYP) calloc(N, sizeof(TYP))
 
+#define countof(ARR) (sizeof(ARR) / sizeof(*(ARR)))
+
 #define log(MSG, ARGS...)                       \
     do {                                        \
         fprintf(stderr, MSG, ##ARGS);           \
@@ -287,10 +289,16 @@ static void init_mem(uint16_t test_target) {
 }
 
 static uint16_t lookup_sym(char const *sym) {
+    // static struct { char *sym; size_t len; uint16_t addr; } cache[256] = {};
     if (symfile.size == 0) {
         symfile = load_file("./asm/build/ticktests.prg.sym");
     }
     size_t const symlen = strlen(sym);
+    // size_t end_of_cache = 0;
+    // for (size_t i = 0; i < countof(cache); i++, end_of_cache++) {
+    //     if (cache[i].sym == NULL) break;
+    //     if (symlen == cache[i].len && !strcmp(sym, cache[i].sym)) return cache[i].addr;
+    // }
     char const *buf = (char const*)symfile.data;
     char const *const end = buf+symfile.size;
     size_t buflen = symfile.size;
@@ -307,6 +315,13 @@ static uint16_t lookup_sym(char const *sym) {
             errno = 0;
             if (*end != ' ' || end - nptr != 6 || addr > (uint64_t)UINT16_MAX)
                 fail("error parsing number: %.6s", nptr);
+
+            // if (end_of_cache < countof(cache)) {
+            //     cache[end_of_cache].sym = malloc(symlen+1);
+            //     strcpy(cache[end_of_cache].sym, sym);
+            //     cache[end_of_cache].len = symlen;
+            //     cache[end_of_cache].addr = (uint16_t)addr;
+            // }
             return (uint16_t)addr;
         }
         char const *nl = memchr(buf, '\n', buflen);
