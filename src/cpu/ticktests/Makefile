@@ -2,7 +2,7 @@ SOURCES = ticktests.c
 X16SOURCES = ../../disasm.c
 OBJECTS = $(patsubst %.c,build/%.o,$(SOURCES)) $(patsubst ../../%.c,build/%.o,$(X16SOURCES))
 INCLUDES = $(wildcard ../*.h) $(wildcard ../*.c) $(wildcard ../../*.h)
-CFLAGS = -I../ -std=gnu23 -D_GNU_SOURCE -g -Og -Wall -Wextra -Werror -Wno-unused-parameter
+CFLAGS = -I../ -std=gnu23 -D_GNU_SOURCE -g -Og -Wall -Wextra -Werror -Wno-unused-parameter -Wno-error=unused-function
 EXE = build/ticktests
 
 build/%.o: %.c $(INCLUDES)

@@ -15,11 +15,23 @@ extern ssize_t write(int fd, void const *buf, size_t count);
 
 #include "fake6502.c"
 
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wunused-variable"
+#include "mnemonics.h"
+#pragma GCC diagnostic pop
+
 #include "../../disasm.h"
 
 #define zalloc(SZ) calloc(1, SZ)
 #define zalloc_obj(TYP) zalloc(sizeof(TYP))
-#define zalloc_arr(N, TYP) calloc(N, sizeof(TYP))
+#define zalloc_arr(N, TYP) calloc((N), sizeof(TYP))
+
+#define copy_arr(DEST, SRC, N)                      \
+    ({                                              \
+        __auto_type __DEST = (DEST);                \
+        typeof(__DEST) __SRC = (SRC);               \
+        memcpy(__DEST, __SRC, (N)*sizeof(*__DEST)); \
+    })
 
 #define countof(ARR) (sizeof(ARR) / sizeof(*(ARR)))
 
@@ -40,7 +52,7 @@ extern ssize_t write(int fd, void const *buf, size_t count);
 #undef assert
 #endif
 #define assert(EXPR) \
-    fail("Assertion failed: %s", #EXPR);
+    do { if (!(EXPR)) fail("Assertion failed: %s", #EXPR); } while (0)
 
 enum REGWIDTH {
     REG_16BIT = 0, // to match M/X bit in status
@@ -51,13 +63,16 @@ enum ACCESS_TYPE {
     ACC_NONE = 0,
     ACC_READ,
     ACC_WRITE,
+    ACC_RW,
 };
 
 struct mem_access {
     enum ACCESS_TYPE acctype;
+    uint16_t pc;
     uint32_t tick;
     uint32_t address;
     bool is_clobber;
+    bool changed_sp;
 };
 
 
@@ -108,6 +123,7 @@ struct instruction_test {
     uint16_t pc;
     uint8_t opcode;
     uint8_t status;
+    uint16_t sp;
     HAS_COMMON_TEST_ATTRS(attrs);
     enum PENALTYFLAGS penalties;
     int cycles;
@@ -158,6 +174,8 @@ static void record_access(uint16_t address, enum ACCESS_TYPE acctype) {
         .tick = this_tick(),
         .address = (uint32_t)address,
         .is_clobber = is_clobber,
+        .pc = start_regs.pc,
+        .changed_sp = (current_test.sp != regs.sp),
     };
     current_test.cycles = (int)this_tick();
 }
@@ -337,11 +355,13 @@ static void print_ticks(struct instruction_test *test) {
     for (int i = 0; i < test->cycles; i++) {
         struct mem_access acc = test->ticks[i];
         if (acc.acctype == ACC_READ)
-            logln("\t%d: READ  %04X", i, acc.address);
+            log("\t%d: READ  %04X", i, acc.address);
         else if (acc.acctype == ACC_WRITE)
-            logln("\t%d: WRITE %04X", i, acc.address);
+            log("\t%d: WRITE %04X", i, acc.address);
         else
-            logln("\t%d: IO", i);
+            log("\t%d: IO", i);
+        if (test->ticks[i].is_clobber) log(" !! CLOBBER !!");
+        logln("");
     }
 }
 
@@ -428,6 +448,35 @@ static inline bool is_jump_or_branch(uint8_t opcode, bool is65c816) {
     return is_branch(opcode, is65c816) || is_jmp(opcode, is65c816) || is_jsr(opcode, is65c816);
 }
 
+static inline bool is_immediate(uint8_t opcode, bool is65c816) {
+    void (**addrtable)() = is65c816 ? addrtable_c816 : addrtable_c02;
+    void (*addrmode)() = addrtable[opcode];
+    return addrmode == immm || addrmode == immx || addrmode == imm8 || addrmode == imm16 || addrmode == imp8;
+}
+
+static inline bool is_any_absolute(uint8_t opcode, bool is65c816) {
+    void (**addrtable)() = is65c816 ? addrtable_c816 : addrtable_c02;
+    void (*addrmode)() = addrtable[opcode];
+    return addrmode == abso || addrmode == absx || addrmode == absy || addrmode == ainx || addrmode == ind;
+}
+
+static inline bool is_any_absolute_long(uint8_t opcode, bool is65c816) {
+    void (**addrtable)() = addrtable_c816;
+    void (*addrmode)() = addrtable[opcode];
+    return is65c816 && (addrmode == absl || addrmode == abslx);
+}
+
+static inline bool is_any_dp(uint8_t opcode, bool is65c816) {
+    void (**addrtable)() = is65c816 ? addrtable_c816 : addrtable_c02;
+    void (*addrmode)() = addrtable[opcode];
+    return addrmode == zp || addrmode == zpx || addrmode == zpy || addrmode == indx || addrmode == indy || addrmode == ind0
+        || addrmode == indl0 || addrmode == indly;
+}
+
+static inline bool is_block_move(uint8_t opcode, bool is65c816) {
+    return is65c816 && (opcode == 0x44 || opcode == 0x54);
+}
+
 static void run_batch(struct addrmode_test *batch) {
     uint16_t testproc = lookup_sym(batch->funcname);
     init_mem(testproc);
@@ -464,6 +513,7 @@ static void run_batch(struct addrmode_test *batch) {
             .m = (regs.status & FLAG_MEMORY_WIDTH) != 0,
             .x = (regs.status & FLAG_INDEX_WIDTH) != 0,
             .status = regs.status,
+            .sp = regs.sp,
             .penalties = (regs.dp & 0x00FF) && PF_DPALIGN,
         };
         step_test();
@@ -548,6 +598,15 @@ static void validate_test_group(struct test_group *group) {
 
                 exit(1);
             }
+            else {
+                for (int i = 0; i < optest->cycles; i++) {
+                    if (optest->ticks[i].is_clobber) {
+                        logln("ERROR: Clobbered mem access in test!");
+                        print_instruction_test(optest);
+                        exit(1);
+                    }
+                }
+            }
         }
     }
 }
@@ -578,6 +637,15 @@ static int find_differences(struct addrmode_test *batch, int comparator_opcode, 
     }
     return num_differences;
 }
+
+struct logfile {
+    char const *path;
+    int fd;
+};
+
+// static struct logfile c02_log;
+// static struct logfile c816_emulation_log;
+// static struct logfile c816_native_logs[4];
 
 static void print_batch(struct addrmode_test *batch) {
     int test_count = 0;
@@ -642,6 +710,208 @@ static void print_group(struct test_group *group) {
     }
 }
 
+struct grouped_results {
+    uint8_t *opcodes;
+    size_t num_opcodes;
+    struct mem_access *ticks;
+    int cycles;
+    enum PENALTYFLAGS all_penalties;
+    struct grouped_results *next;
+};
+
+static bool result_ticks_match(struct mem_access *lhs, int lhs_cycles, struct mem_access *rhs, int rhs_cycles) {
+    if (lhs_cycles != rhs_cycles) return false;
+    for (int i = 0; i < lhs_cycles; i++) {
+        // fold mismatched read/write
+        if (lhs->acctype != rhs->acctype && (lhs->acctype == ACC_NONE || rhs->acctype == ACC_NONE)) return false;
+    }
+    return true;
+}
+
+static int partition_opcodes(struct addrmode_test *batch, int comparator_opcode, uint8_t *opcodes, int num_opcodes) {
+    int num_matches = 0;
+    struct instruction_test *comparator = &batch->results[comparator_opcode];
+    int tail = num_opcodes;
+    for (;;) {
+        if (num_matches == tail) break;
+        uint8_t opcode = opcodes[num_matches];
+        struct instruction_test *t = &batch->results[opcode];
+        if (has_same_cycle_layout(comparator, t)) num_matches++;
+        else {
+            uint8_t tailopcode = opcodes[tail-1];
+            opcodes[tail-1] = opcode;
+            opcodes[num_matches] = tailopcode;
+            tail--;
+        }
+    }
+    return num_matches;
+}
+
+static int compare_byte(void const *lp, void const *rp) {
+    uint8_t l = *(uint8_t*)lp, r = *(uint8_t*)rp;
+    if (l < r) return -1;
+    return l - r;
+}
+
+static int compare_opcode(void const *lp, void const *rp, void *mnemonicsp) {
+    uint8_t l = *(uint8_t*)lp, r = *(uint8_t*)rp;
+    char const **mnemonics = mnemonicsp;
+    return strncmp(mnemonics[l], mnemonics[r], 3);
+}
+
+static struct grouped_results *merge_groups(struct grouped_results **lhs, struct grouped_results **rhs);
+
+static struct grouped_results *collect_batch_results(struct addrmode_test *batch) {
+    struct grouped_results *results = NULL;
+    int test_count = 0;
+    uint8_t used_opcodes[256] = {};
+    for (int opcode = 0; opcode < 256; opcode++) {
+        struct instruction_test *t = &batch->results[opcode];
+        if (!t->valid) continue;
+        used_opcodes[test_count++] = opcode;
+    }
+    assert(test_count > 0);
+    int opcodes_left = test_count - 1;
+    uint8_t *matches = used_opcodes;
+    while (opcodes_left > 0) {
+        uint8_t comparator = *matches;
+        uint8_t *remaining = matches + 1;
+        int num_matches = partition_opcodes(batch, comparator, remaining, opcodes_left);
+
+        // set for next iteration
+
+        num_matches++; // include comparator
+        struct grouped_results *g = zalloc_obj(*g);
+
+        g->opcodes = zalloc_arr(num_matches, *matches);
+        copy_arr(g->opcodes, matches, num_matches);
+        g->num_opcodes = num_matches;
+        qsort(g->opcodes, num_matches, 1, compare_byte);
+
+        struct instruction_test *t = &batch->results[comparator];
+        g->ticks = zalloc_arr(t->cycles, *g->ticks);
+        copy_arr(g->ticks, t->ticks, t->cycles);
+        g->cycles = t->cycles;
+
+        g->all_penalties = batch->penalties;
+        // HACK merge_groups combines read/write ticks which partition doesn't do -_-
+        results = merge_groups(&results, &g);
+
+        matches += num_matches;
+        opcodes_left -= num_matches;
+    }
+    assert(results != NULL);
+
+    return results;
+}
+
+static size_t merge_opcodes(uint8_t **lhs, size_t nlhs, uint8_t *rhs, size_t nrhs) {
+    log("MERGE OPCODES:\n\tlhs = (");
+    for (size_t i = 0; i < nlhs; i++) {
+        log("%02hX", (*lhs)[i]);
+        if (i + 1 < nlhs) log(", ");
+    }
+    log(")\n\trhs = (");
+    for (size_t i = 0; i < nrhs; i++) {
+        log("%02hX", rhs[i]);
+        if (i + 1 < nrhs) log(", ");
+    }
+    logln(")");
+    if (nlhs == nrhs && !memcmp(*lhs, rhs, nlhs)) {
+        return nlhs;
+    }
+    uint8_t *result = zalloc(nlhs + nrhs); // just allocate enough for all of them
+    uint8_t *l = *lhs;
+    uint8_t *r = rhs;
+    uint8_t *out = result;
+    // lists are sorted
+    while (l < *lhs + nlhs && r < rhs + nrhs) {
+        if (*l == *r) {
+            *out++ = *l++;
+            r++;
+        }
+        else if (*l < *r) *out++ = *l++;
+        else *out++ = *r++;
+    }
+    while (l < *lhs + nlhs) *out++ = *l++;
+    while (r < rhs + nrhs) *out++ = *r++;
+    free(*lhs);
+    *lhs = result;
+    log("\tresult = (");
+    for (ssize_t i = 0; i < out - result; i++) {
+        log("%02hX", (*lhs)[i]);
+        if (i + 1 < out - result) log(", ");
+    }
+    logln(")");
+    return out - result;
+}
+
+static inline void free_grouped_results(struct grouped_results *g) {
+    if (!g) return;
+    free(g->opcodes);
+    free(g->ticks);
+    free(g);
+}
+
+static void merge_result_ticks(struct mem_access *lhs, struct mem_access *rhs, int cycles) {
+    for (int i = 0; i < cycles; i++) {
+        if (lhs[i].acctype != rhs[i].acctype) {
+            assert(lhs[i].acctype != ACC_NONE && rhs[i].acctype != ACC_NONE);
+            lhs[i].acctype = ACC_RW;
+        }
+    }
+}
+
+static struct grouped_results *merge_groups(struct grouped_results **lhs, struct grouped_results **rhs) {
+    if (!*lhs) {
+        *lhs = *rhs;
+        *rhs = NULL;
+    }
+
+    struct grouped_results *results = *lhs;
+
+    struct grouped_results *l = *lhs;
+    while (l && *rhs) {
+        struct grouped_results *r = *rhs;
+        if (result_ticks_match(l->ticks, l->cycles, r->ticks, r->cycles)) {
+            l->num_opcodes = merge_opcodes(&l->opcodes, l->num_opcodes, r->opcodes, r->num_opcodes);
+            merge_result_ticks(l->ticks, r->ticks, l->cycles);
+            free_grouped_results(r);
+            l->all_penalties |= r->all_penalties;
+            l = l->next;
+            r = r->next;
+        }
+        else if (l->next) {
+            l = l->next;
+            merge_groups(&l, &r);
+        }
+        else {
+            struct grouped_results *lnext = (*lhs)->next;
+            struct grouped_results *rnext = r->next;
+            // put right after the head of the list
+            (*lhs)->next = r;
+            r->next = lnext;
+            r = rnext;
+            *lhs = lnext; // advance *lhs past the insertion
+            l = NULL;
+        }
+        *rhs = r;
+    }
+    return results;
+}
+
+static struct grouped_results *collect_results(struct test_group *group) {
+    struct grouped_results *results = NULL;
+    for (int flags = 0; flags < PENALTYFLAGS_BOUND; flags++) {
+        struct addrmode_test *batch = &group->tests[flags];
+        if (batch->valid) {
+            struct grouped_results *g = collect_batch_results(batch);
+            results = merge_groups(&results, &g);
+        }
+    }
+    return results;
+}
+
 __attribute__((unused))
 static bool abso_no_jmp(uint8_t opcode, bool is65c816) {
     return addrtable[opcode] == abso && !is_jump_or_branch(opcode, is65c816);
@@ -654,10 +924,92 @@ static int test_absolute() {
     run_c816_batch(&batch);
     validate_c816_batch(&batch);
 
-    print_group(&batch.emulation);
-    for (uint8_t mx = 0; mx < 4; mx++) {
-        print_group(&batch.native[mx]);
+    struct grouped_results *emu_results = collect_results(&batch.emulation);
+    assert(emu_results != NULL);
+    while (emu_results) {
+        log("%s (", funcname);
+        uint8_t alphabetical_opcodes[256] = {};
+        memcpy(alphabetical_opcodes, emu_results->opcodes, emu_results->num_opcodes);
+        qsort_r(alphabetical_opcodes, emu_results->num_opcodes, 1, compare_opcode, mnemonics_c816);
+        for (size_t i = 0; i < emu_results->num_opcodes; i++) {
+            uint8_t opcode = alphabetical_opcodes[i];
+            log("%.3s", mnemonics_c816[opcode]);
+            if (i+1 < emu_results->num_opcodes) log(", ");
+        }
+        logln(")");
+        logln("%s PIX=%d PDP=%d PBCD=%d", attrs_str(&batch.emulation.attrs),
+              (emu_results->all_penalties & PF_INDEXPAGE) != 0,
+              (emu_results->all_penalties & PF_DPALIGN) != 0,
+              (emu_results->all_penalties & PF_BCD) != 0);
+        uint32_t data_addr = 0;
+        for (int i = 0; i < emu_results->cycles; i++) {
+            struct mem_access *acc = &emu_results->ticks[i];
+            if (acc->address - acc->pc < 5) continue;
+            if (acc->acctype != ACC_NONE) {
+                data_addr = acc->address;
+                break;
+            }
+        }
+
+        for (size_t i = 0; i < emu_results->num_opcodes; i++) {
+            logln("OPCODE #%zu = %02hhX (%.3s)", i, emu_results->opcodes[i], mnemonics_c816[emu_results->opcodes[i]]);
+        }
+        uint8_t opcode = emu_results->opcodes[0];
+        logln("OPCODE = %02hhX (%.3s)", opcode, mnemonics_c816[opcode]);
+        for (int i = 0; i < emu_results->cycles; i++) {
+            struct mem_access *acc = &emu_results->ticks[i];
+            log("\t%d: ", acc->tick);
+            char const *data = NULL;
+            if (acc->address == data_addr) data = "DATA LOW";
+            else if (acc->address == data_addr+1) data = "DATA HI";
+
+            if (acc->acctype == ACC_NONE) logln("IO");
+            else if (acc->acctype == ACC_READ) {
+                int addroff = acc->address - acc->pc;
+                if (addroff == 0)
+                    logln("READ  OPCODE");
+                else if (addroff == 1 || addroff == 2) {
+                    if (is_any_absolute(opcode, true))
+                        logln("READ  AA%c (%04hX)", addroff == 1 ? 'L' : 'H', acc->address);
+                    else if (is_immediate(opcode, true))
+                        logln("READ  ID%c (%04hX)", addroff == 1 ? 'L' : 'H', acc->address);
+                    else if (is_any_dp(opcode, true))
+                        logln("READ  DO  (%04hX)", acc->address);
+                    else if (is_block_move(opcode, true))
+                        logln("READ  %cDB (%04hX)", addroff == 1 ? 'D' : 'S', acc->address);
+                    else
+                        logln("READ  PC+%d (%04hX)", addroff, acc->address);
+                }
+                else if (addroff == 3) {
+                    if (is_any_absolute_long(opcode, true))
+                        logln("READ  AAB (%04hX)", acc->address);
+                    else
+                        logln("READ  PC+%d (%04hX)", addroff, acc->address);
+                }
+                else if (acc->changed_sp)
+                    logln("PULL  (%04hX)", acc->address);
+                else if (data)
+                    logln("READ  %s (%04hX)", data, acc->address);
+                else
+                    logln("READ  %04hX", acc->address);
+            }
+            else if (acc->acctype == ACC_WRITE) {
+                if (acc->changed_sp)
+                    logln("PUSH  (%04hX)", acc->address);
+                else if (data)
+                    logln("WRITE %s (%04hX)", data, acc->address);
+                else
+                    logln("WRITE %04hX", acc->address);
+            }
+            else if (data) logln("R/W   %s (%04hX)", data, acc->address);
+            else logln("R/W   %04hX", acc->address);
+        }
+        emu_results = emu_results->next;
     }
+    // print_group(&batch.emulation);
+    // for (uint8_t mx = 0; mx < 4; mx++) {
+    //     print_group(&batch.native[mx]);
+    // }
 
     return 69420;
 }
