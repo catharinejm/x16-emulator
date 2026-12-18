@@ -19,8 +19,8 @@ ZPPTR: .res 4
 PEI_TARGET: .res 4
 .res 4
 
-.assert start = __CODE_START__, error, "start must be at start of CODE memory block"
 .code
+.assert start = __CODE_START__, error, "start must be at start of CODE memory block"
 .proc start
     clc
     xce
@@ -48,9 +48,9 @@ bsszero:
     stx PEI_TARGET+4
 
     AI_8
-    AI_16
-    ; sec
-    ; xce
+    ; AI_16
+    sec
+    xce
 top:
     jsr absolute
     jsr absolute_jmp

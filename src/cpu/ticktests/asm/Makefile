@@ -23,7 +23,7 @@ build: $(PRG)
 clean:
 	rm -rfv build $(PRG)
 
-RUN_ARGS = -fsroot build/ -c816 -via2 -bas <(echo -en 'BLOAD"TICKTESTS.PRG",8,1,$$810\rSYS$$810\r') $(shell [[ -n $$DEBUG ]] && echo -debug $$(rg "\\b$$DEBUG\\b" $<.sym | head -1 | cut -d' ' -f2)) $(ARGS)
+RUN_ARGS = -fsroot build/ -c816 -via2 -bas <(echo -en 'LOAD"TICKTESTS.PRG",8,1\rSYS$$810\r') $(shell [[ -n $$DEBUG ]] && echo -debug $$(rg "\\b$$DEBUG\\b" $<.sym | head -1 | cut -d' ' -f2)) $(ARGS)
 
 .PHONY: x16emu
 x16emu:
