@@ -17,6 +17,10 @@ extern ssize_t write(int fd, void const *buf, size_t count);
 
 #include "../../disasm.h"
 
+#define zalloc(SZ) calloc(1, SZ)
+#define zalloc_obj(TYP) zalloc(sizeof(TYP))
+#define zalloc_arr(N, TYP) calloc(N, sizeof(TYP))
+
 #define log(MSG, ARGS...)                       \
     do {                                        \
         fprintf(stderr, MSG, ##ARGS);           \
@@ -75,8 +79,19 @@ enum PENALTYFLAGS {
 
 struct common_test_attrs COMMON_TEST_ATTRS;
 
+static inline char *attrs_str(struct common_test_attrs *attrs) {
+    static char buf[256] = "";
+    if (attrs->is65c816) {
+        snprintf(buf, sizeof(buf), "65816 E=%d M=%d X=%d", attrs->e, attrs->m, attrs->x);
+        return buf;
+    }
+    else return "65C02";
+}
+
 static inline void print_attrs(struct common_test_attrs *attrs) {
-    logln("funcname=%s, is65c816=%d, E=%d, M=%d, X=%d", attrs->funcname, attrs->is65c816, attrs->e, attrs->m, attrs->x);
+    if (attrs->is65c816) {
+        logln("funcname=%s, is65c816=%d, E=%d, M=%d, X=%d", attrs->funcname, attrs->is65c816, attrs->e, attrs->m, attrs->x);
+    }
 }
 
 #define HAS_COMMON_TEST_ATTRS(FIELD)				\
@@ -446,12 +461,13 @@ static void run_batch(struct addrmode_test *batch) {
 }
 
 static void run_test_group(struct test_group *group) {
-    for (uint8_t flags = 0; flags < PENALTYFLAGS_BOUND; flags++) {
+    for (int flags = 0; flags < PENALTYFLAGS_BOUND; flags++) {
         // skip mask with flags we don't care about
         if (flags & ~group->all_penalties) continue;
         struct addrmode_test *batch = &group->tests[flags];
         batch->valid = true;
         batch->attrs = group->attrs;
+        batch->penalties = flags;
         run_batch(batch);
     }
 }
@@ -487,26 +503,26 @@ static void init_c816_batch(struct c816_batch *batch, char const *funcname,
 }
 
 static void validate_test_group(struct test_group *group) {
-    for (uint8_t flags = 0; flags < PENALTYFLAGS_BOUND; flags++) {
+    for (int flags = 0; flags < PENALTYFLAGS_BOUND; flags++) {
         struct addrmode_test *batch = &group->tests[flags];
         if (flags & ~group->all_penalties) {
             if (batch->valid) {
-                fail("INTERNAL ERROR: flags run which should not have been: func=%s, flags=%04hhb, all_penalties=%04b", group->funcname, flags, group->all_penalties);
+                fail("INTERNAL ERROR: flags run which should not have been: func=%s, flags=%04b, all_penalties=%04b", group->funcname, flags, group->all_penalties);
             }
             continue;
         }
         if (!batch->valid) {
-            fail("INTERNAL ERROR: flags which should have been run wree not: func=%s, flags=%04hhb, all_penalties=%04b", group->funcname, flags, group->all_penalties);
+            fail("INTERNAL ERROR: flags which should have been run wree not: func=%s, flags=%04b, all_penalties=%04b", group->funcname, flags, group->all_penalties);
         }
 
         for (int opcode = 0; opcode < 256; opcode++) {
             struct instruction_test *optest = &batch->results[opcode];
             if (!optest->valid) continue;
-            if (!group->opcode_filter(opcode, group->is65c816)) {
+            if (!group->opcode_filter(opcode, group->is65c816))
                 optest->valid = false;
-                continue;
-            }
-            if (memcmp(&group->attrs, &optest->attrs, sizeof(group->attrs))) {
+            else if ((batch->penalties & PF_BCD) && optable[opcode] != adc && optable[opcode] != sbc)
+                optest->valid = false;
+            else if (memcmp(&group->attrs, &optest->attrs, sizeof(group->attrs))) {
                 logln("instruction test's attributes do not match its group's");
                 log("group attrs:\n\t");
                 print_attrs(&group->attrs);
@@ -535,8 +551,80 @@ static void run_c816_batch(struct c816_batch *batch) {
     }
 }
 
-static void print_group(struct test_group *group) {
+static int find_differences(struct addrmode_test *batch, int comparator_opcode, uint8_t *opcodes, int num_opcodes) {
+    int num_differences = 0;
+    struct instruction_test *comparator = &batch->results[comparator_opcode];
+    for (int i = 0; i < num_opcodes; i++) {
+        uint8_t opcode = opcodes[i];
+        struct instruction_test *t = &batch->results[opcode];
+        if (!has_same_cycle_layout(comparator, t)) {
+            opcodes[num_differences++] = opcode;
+        }
+    }
+    return num_differences;
+}
 
+static void print_batch(struct addrmode_test *batch) {
+    int test_count = 0;
+    uint8_t used_opcodes[256] = {};
+    for (int opcode = 0; opcode < 256; opcode++) {
+        struct instruction_test *t = &batch->results[opcode];
+        if (!t->valid) continue;
+        used_opcodes[test_count++] = opcode;
+    }
+    if (test_count == 0) {
+        log("ERROR: no tests were run for batch %s ", batch->funcname);
+        print_attrs(&batch->attrs);
+        exit(1);
+    }
+    int nbatches = 1;
+    int opcodes_left = test_count - 1;
+    for (;;) {
+        int diffs = find_differences(batch, used_opcodes[nbatches-1], used_opcodes+nbatches, opcodes_left);
+        if (diffs == 0) break;
+        opcodes_left = diffs;
+        nbatches++;
+    }
+
+    logln("%s %s PIX=%d PDP=%d PBCD=%d has %d cycle layout%s:",
+          batch->funcname, attrs_str(&batch->attrs),
+          (batch->penalties & PF_INDEXPAGE) != 0,
+          (batch->penalties & PF_DPALIGN) != 0,
+          (batch->penalties & PF_BCD) != 0,
+          nbatches, nbatches == 1 ? "" : "s");
+    for (int i = 0; i < nbatches; i++) {
+        struct instruction_test *t = &batch->results[used_opcodes[i]];
+        char line[16] = "";
+        int32_t ea;
+        disasm(t->pc, 0, TESTPROG, line, sizeof(line)-1, 0, t->status, &ea);
+        logln("\t%s", line);
+        for (int i = 0; i < t->cycles; i++) {
+            struct mem_access acc = t->ticks[i];
+            if (acc.acctype == ACC_NONE)
+                logln("\t%d: IO", i);
+            else {
+                int addrdiff = acc.address - t->pc;
+                char addr[16] = "";
+                if (addrdiff >= 0 && addrdiff < 5)
+                    snprintf(addr, sizeof(addr), "PC+%d", addrdiff);
+                else
+                    snprintf(addr, sizeof(addr), "%04X", acc.address);
+
+                if (acc.acctype == ACC_READ)
+                    logln("\t%d: READ  %s", i, addr);
+                else
+                    logln("\t%d: WRITE %s", i, addr);
+            }
+        }
+        logln("");
+    }
+}
+
+static void print_group(struct test_group *group) {
+    for (int flags = 0; flags < PENALTYFLAGS_BOUND; flags++) {
+        struct addrmode_test *batch = &group->tests[flags];
+        if (batch->valid) print_batch(batch);
+    }
 }
 
 __attribute__((unused))
@@ -552,6 +640,9 @@ static int test_absolute() {
     validate_c816_batch(&batch);
 
     print_group(&batch.emulation);
+    for (uint8_t mx = 0; mx < 4; mx++) {
+        print_group(&batch.native[mx]);
+    }
 
     return 69420;
 }

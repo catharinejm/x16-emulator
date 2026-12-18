@@ -34,3 +34,7 @@ run: $(EXE) build-emulator build-asm
 .PHONY: clean
 clean:
 	rm -rfv build/
+
+.PHONY: debug
+debug: $(EXE) build-asm
+	gdb $(shell [[ $$TERM = DUMB ]] || echo '-tui') --args $(EXE)
