@@ -458,6 +458,32 @@ static inline bool is_immediate(uint8_t opcode, bool is65c816) {
     return addrmode == immm || addrmode == immx || addrmode == imm8 || addrmode == imm16 || addrmode == imp8;
 }
 
+static inline bool is_push(uint8_t opcode, bool is65c816) {
+    if (opcode == 0x08 || opcode == 0x48 || opcode == 0x5A || opcode == 0xDA) return true;
+    if (!is65c816) return false;
+    if (opcode == 0x0B || opcode == 0x4B || opcode == 0x8B) return true;
+    return false;
+}
+
+static inline bool is_pull(uint8_t opcode, bool is65c816) {
+    if (opcode == 0x28 || opcode == 0x58 || opcode == 0x7A || opcode == 0xFA) return true;
+    if (!is65c816) return false;
+    if (opcode == 0x2B || opcode == 0xAB) return true;
+    return false;
+}
+
+static inline bool is_push_pull(uint8_t opcode, bool is65c816) {
+    return is_push(opcode, is65c816) || is_pull(opcode, is65c816);
+}
+
+static inline bool is_implied(uint8_t opcode, bool is65c816) {
+    return get_addrmode(opcode, is65c816) == imp && !is_push_pull(opcode, is65c816);
+}
+
+static inline bool is_accum(uint8_t opcode, bool is65c816) {
+    return get_addrmode(opcode, is65c816) == acc;
+}
+
 static inline bool is_absx(uint8_t opcode, bool is65c816) {
     return get_addrmode(opcode, is65c816) == absx;
 }
@@ -475,11 +501,16 @@ static inline bool is_any_absolute_long(uint8_t opcode, bool is65c816) {
 static inline bool is_any_dp(uint8_t opcode, bool is65c816) {
     void *addrmode = get_addrmode(opcode, is65c816);
     return addrmode == zp || addrmode == zpx || addrmode == zpy || addrmode == indx || addrmode == indy || addrmode == ind0
-        || addrmode == indl0 || addrmode == indly;
+        || addrmode == indl0 || addrmode == indly || addrmode == ind0p;
 }
 
 static inline bool is_block_move(uint8_t opcode, bool is65c816) {
     return is65c816 && (opcode == 0x44 || opcode == 0x54);
+}
+
+static inline bool is_any_rel(uint8_t opcode, bool is65c816) {
+    void *addrmode = get_addrmode(opcode, is65c816);
+    return addrmode == rel || addrmode == rel16;
 }
 
 static void run_batch(struct addrmode_test *batch) {
@@ -508,7 +539,7 @@ static void run_batch(struct addrmode_test *batch) {
     clockticks6502 = 0;
     while (regs.pc != ENDTEST_PC) {
         if (clockticks6502 > 1000)
-            fail("runaway test? ran more than 1000 cycles");
+            fail("runaway test? ran more than 1000 cycles: funcname=%s, %s", batch->funcname, attrs_str(&batch->attrs));
         current_test = (struct instruction_test){
             .valid = true,
             .pc = regs.pc,
@@ -805,7 +836,7 @@ static struct grouped_results *collect_batch_results(struct addrmode_test *batch
         matches += num_matches;
         opcodes_left -= num_matches;
     }
-    assert(results != NULL);
+    // assert(results != NULL);
 
     return results;
 }
@@ -919,11 +950,14 @@ static struct grouped_results *collect_results(struct test_group *group) {
 
 __attribute__((unused))
 static bool abso_no_jmp(uint8_t opcode, bool is65c816) {
-    return addrtable[opcode] == abso && !is_jump_or_branch(opcode, is65c816);
+    return get_addrmode(opcode, is65c816) == abso && !is_jump_or_branch(opcode, is65c816);
 }
 
 static void print_grouped_results(struct grouped_results *results, char const *funcname, struct common_test_attrs *attrs) {
     logln("================================================================================");
+    if (!results) {
+        logln("No results for %s", funcname);
+    }
     while (results) {
         log("%s (", funcname);
         uint8_t alphabetical_opcodes[256] = {};
@@ -1007,57 +1041,116 @@ static void print_grouped_results(struct grouped_results *results, char const *f
     }
 }
 
-static void test_absolute() {
-    char const *funcname = "absolute";
+struct test_init_values {
+    char const *funcname;
+    enum PENALTYFLAGS all_penalties;
+    bool (*opcode_filter)(uint8_t, bool);
+};
+
+    // jsr absolute
+    // jsr absolute_jmp
+    // jsr absolute_jsr
+    // jsr absolute_rmw
+    // jsr absolute_indx_jmp
+    // jsr absolute_indx_jsr
+    // jsr absolute_ind_jml
+    // jsr absolute_ind_jmp
+    // jsr absolute_long
+    // jsr absolute_long_jml
+    // jsr absolute_long_jsl
+    // jsr absolute_long_x
+    // jsr absolute_x
+    // jsr absolute_x_rmw
+    // jsr absolute_y
+    // jsr accum
+    // jsr block_move
+    // jsr direct
+    // jsr direct_rmw
+    // jsr direct_indx
+    // jsr direct_ind
+    // jsr direct_indy
+    // jsr direct_long_indy
+    // jsr direct_long_ind
+    // jsr direct_x
+    // jsr direct_x_rmw
+    // jsr direct_y
+    // jsr immed
+    // jsr implied
+    // jsr stack_push_pull
+    // jsr stack_pea
+    // jsr stack_pei
+    // jsr stack_per
+    // jsr stack_rti
+    // jsr stack_rts
+    // jsr stack_rtl
+    // jsr stack_rel
+    // jsr stack_rel_indy
+    // jsr relative_nottaken
+    // jsr relative_taken
+    // jsr relative_cross_page
+
+struct test_init_values all_c816_tests[] = {
+    { "absolute", PF_NONE | PF_BCD, abso_no_jmp },
+    { "absolute_jmp", PF_NONE, is_any_absolute},
+    { "absolute_jsr", PF_NONE, is_any_absolute },
+    { "absolute_rmw", PF_NONE, is_any_absolute },
+    { "absolute_indx_jmp", PF_INDEXPAGE, is_any_absolute },
+    { "absolute_indx_jsr", PF_INDEXPAGE, is_any_absolute },
+    { "absolute_ind_jml", PF_NONE, is_any_absolute },
+    { "absolute_ind_jmp", PF_NONE, is_any_absolute },
+    { "absolute_long", PF_NONE, is_any_absolute_long },
+    { "absolute_long_jml", PF_NONE, is_any_absolute_long },
+    { "absolute_long_jsl", PF_NONE, is_any_absolute_long },
+    { "absolute_long_x", PF_BCD | PF_INDEXPAGE, is_any_absolute_long },
+    { "absolute_x", PF_BCD | PF_INDEXPAGE, is_any_absolute },
+    { "absolute_x_rmw", PF_INDEXPAGE, is_any_absolute },
+    { "absolute_y", PF_BCD | PF_INDEXPAGE, is_any_absolute },
+    { "accum", PF_NONE, is_accum },
+    { "block_move", PF_NONE, is_block_move },
+    { "direct", PF_DPALIGN | PF_INDEXPAGE | PF_BCD, is_any_dp },
+    { "direct_rmw", PF_DPALIGN, is_any_dp },
+    { "direct_indx", PF_DPALIGN | PF_BCD, is_any_dp },
+    { "direct_ind", PF_DPALIGN | PF_BCD, is_any_dp },
+    { "direct_indy", PF_DPALIGN | PF_INDEXPAGE | PF_BCD, is_any_dp },
+    { "direct_long_indy", PF_DPALIGN | PF_BCD, is_any_dp },
+    { "direct_long_ind", PF_DPALIGN | PF_BCD, is_any_dp },
+    { "direct_x", PF_DPALIGN | PF_BCD, is_any_dp },
+    { "direct_x_rmw", PF_DPALIGN, is_any_dp },
+    { "direct_y", PF_DPALIGN | PF_BCD, is_any_dp },
+    { "immed", PF_BCD, is_immediate },
+    { "implied", PF_NONE, is_implied },
+    { "stack_push_pull", PF_NONE, is_push_pull },
+    { "stack_pea", PF_NONE, is_immediate },
+    { "stack_pei", PF_NONE, is_any_dp },
+    { "stack_per", PF_NONE, is_any_rel },
+    { "stack_rti", PF_NONE, is_implied },
+    { "stack_rts", PF_NONE, is_implied },
+    { "stack_rtl", PF_NONE, is_implied },
+    { "stack_rel", PF_NONE, is_any_rel },
+    { "stack_rel_indy", PF_NONE, is_any_rel },
+    { "relative_nottaken", PF_NONE, is_any_rel },
+    { "relative_taken", PF_NONE, is_any_rel },
+    { "relative_cross_page", PF_NONE, is_any_rel },
+};
+
+static void run_c816_test(struct test_init_values init) {
     struct c816_batch batch;
-    init_c816_batch(&batch, funcname, PF_NONE | PF_BCD, abso_no_jmp);
+    init_c816_batch(&batch, init.funcname, init.all_penalties, init.opcode_filter);
     run_c816_batch(&batch);
     validate_c816_batch(&batch);
 
     struct grouped_results *emu_results = collect_results(&batch.emulation);
-    assert(emu_results != NULL);
-    print_grouped_results(emu_results, funcname, &batch.emulation.attrs);
+    // assert(emu_results != NULL);
+    print_grouped_results(emu_results, init.funcname, &batch.emulation.attrs);
     for (uint8_t mx = 0; mx < 4; mx++) {
         struct grouped_results *results = collect_results(&batch.native[mx]);
-        print_grouped_results(results, funcname, &batch.native[mx].attrs);
+        print_grouped_results(results, init.funcname, &batch.native[mx].attrs);
     }
-}
-
-static void test_absolute_x() {
-    char const *funcname = "absolute_x";
-    struct c816_batch batch;
-    init_c816_batch(&batch, funcname, PF_NONE | PF_BCD | PF_INDEXPAGE, is_absx);
-    run_c816_batch(&batch);
-    validate_c816_batch(&batch);
-
-    struct grouped_results *emu_results = collect_results(&batch.emulation);
-    assert(emu_results != NULL);
-    print_grouped_results(emu_results, funcname, &batch.emulation.attrs);
-    for (uint8_t mx = 0; mx < 4; mx++) {
-        struct grouped_results *results = collect_results(&batch.native[mx]);
-        print_grouped_results(results, funcname, &batch.native[mx].attrs);
-    }
-    // bool is65c816 = true;
-    // run_batch("absolute_x", is65c816, NULL);
-    // int num_tests = 0;
-    // for (int i = 0; i < 256; i++) {
-    //     if (current_run[i].valid && addrtable[i] == absx) {
-    //         num_tests++;
-    //         print_instruction_test(&current_run[i]);
-    //     }
-    // }
-
-    // run_batch("absolute_x", is65c816, x_across_page);
-    // for (int i = 0; i < 256; i++) {
-    //     if (current_run[i].valid && addrtable[i] == absx) {
-    //         num_tests++;
-    //         print_instruction_test(&current_run[i]);
-    //     }
-    // }
 }
 
 int main() {
-    test_absolute();
-    test_absolute_x();
+    for (size_t i = 0; i < countof(all_c816_tests); i++) {
+        run_c816_test(all_c816_tests[i]);
+    }
     return 0;
 }
