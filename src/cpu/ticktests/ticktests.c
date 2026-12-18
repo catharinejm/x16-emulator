@@ -917,33 +917,25 @@ static bool abso_no_jmp(uint8_t opcode, bool is65c816) {
     return addrtable[opcode] == abso && !is_jump_or_branch(opcode, is65c816);
 }
 
-static int test_absolute() {
-    char const *funcname = "absolute";
-    struct c816_batch batch;
-    init_c816_batch(&batch, funcname, PF_NONE | PF_BCD, abso_no_jmp);
-    run_c816_batch(&batch);
-    validate_c816_batch(&batch);
-
-    struct grouped_results *emu_results = collect_results(&batch.emulation);
-    assert(emu_results != NULL);
-    while (emu_results) {
+static void print_grouped_results(struct grouped_results *results, char const *funcname, struct common_test_attrs *attrs) {
+    while (results) {
         log("%s (", funcname);
         uint8_t alphabetical_opcodes[256] = {};
-        memcpy(alphabetical_opcodes, emu_results->opcodes, emu_results->num_opcodes);
-        qsort_r(alphabetical_opcodes, emu_results->num_opcodes, 1, compare_opcode, mnemonics_c816);
-        for (size_t i = 0; i < emu_results->num_opcodes; i++) {
+        memcpy(alphabetical_opcodes, results->opcodes, results->num_opcodes);
+        qsort_r(alphabetical_opcodes, results->num_opcodes, 1, compare_opcode, mnemonics_c816);
+        for (size_t i = 0; i < results->num_opcodes; i++) {
             uint8_t opcode = alphabetical_opcodes[i];
             log("%.3s", mnemonics_c816[opcode]);
-            if (i+1 < emu_results->num_opcodes) log(", ");
+            if (i+1 < results->num_opcodes) log(", ");
         }
         logln(")");
-        logln("%s PIX=%d PDP=%d PBCD=%d", attrs_str(&batch.emulation.attrs),
-              (emu_results->all_penalties & PF_INDEXPAGE) != 0,
-              (emu_results->all_penalties & PF_DPALIGN) != 0,
-              (emu_results->all_penalties & PF_BCD) != 0);
+        logln("%s PIX=%d PDP=%d PBCD=%d", attrs_str(attrs),
+              (results->all_penalties & PF_INDEXPAGE) != 0,
+              (results->all_penalties & PF_DPALIGN) != 0,
+              (results->all_penalties & PF_BCD) != 0);
         uint32_t data_addr = 0;
-        for (int i = 0; i < emu_results->cycles; i++) {
-            struct mem_access *acc = &emu_results->ticks[i];
+        for (int i = 0; i < results->cycles; i++) {
+            struct mem_access *acc = &results->ticks[i];
             if (acc->address - acc->pc < 5) continue;
             if (acc->acctype != ACC_NONE) {
                 data_addr = acc->address;
@@ -951,13 +943,13 @@ static int test_absolute() {
             }
         }
 
-        for (size_t i = 0; i < emu_results->num_opcodes; i++) {
-            logln("OPCODE #%zu = %02hhX (%.3s)", i, emu_results->opcodes[i], mnemonics_c816[emu_results->opcodes[i]]);
+        for (size_t i = 0; i < results->num_opcodes; i++) {
+            logln("OPCODE #%zu = %02hhX (%.3s)", i, results->opcodes[i], mnemonics_c816[results->opcodes[i]]);
         }
-        uint8_t opcode = emu_results->opcodes[0];
+        uint8_t opcode = results->opcodes[0];
         logln("OPCODE = %02hhX (%.3s)", opcode, mnemonics_c816[opcode]);
-        for (int i = 0; i < emu_results->cycles; i++) {
-            struct mem_access *acc = &emu_results->ticks[i];
+        for (int i = 0; i < results->cycles; i++) {
+            struct mem_access *acc = &results->ticks[i];
             log("\t%d: ", acc->tick);
             char const *data = NULL;
             if (acc->address == data_addr) data = "DATA LOW";
@@ -1004,8 +996,20 @@ static int test_absolute() {
             else if (data) logln("R/W   %s (%04hX)", data, acc->address);
             else logln("R/W   %04hX", acc->address);
         }
-        emu_results = emu_results->next;
+        results = results->next;
     }
+}
+
+static int test_absolute() {
+    char const *funcname = "absolute";
+    struct c816_batch batch;
+    init_c816_batch(&batch, funcname, PF_NONE | PF_BCD, abso_no_jmp);
+    run_c816_batch(&batch);
+    validate_c816_batch(&batch);
+
+    struct grouped_results *emu_results = collect_results(&batch.emulation);
+    assert(emu_results != NULL);
+    print_grouped_results(emu_results, funcname, &batch.emulation.attrs);
     // print_group(&batch.emulation);
     // for (uint8_t mx = 0; mx < 4; mx++) {
     //     print_group(&batch.native[mx]);
