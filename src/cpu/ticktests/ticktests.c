@@ -448,27 +448,32 @@ static inline bool is_jump_or_branch(uint8_t opcode, bool is65c816) {
     return is_branch(opcode, is65c816) || is_jmp(opcode, is65c816) || is_jsr(opcode, is65c816);
 }
 
-static inline bool is_immediate(uint8_t opcode, bool is65c816) {
+static void *get_addrmode(uint8_t opcode, bool is65c816) {
     void (**addrtable)() = is65c816 ? addrtable_c816 : addrtable_c02;
-    void (*addrmode)() = addrtable[opcode];
+    return addrtable[opcode];
+}
+
+static inline bool is_immediate(uint8_t opcode, bool is65c816) {
+    void *addrmode = get_addrmode(opcode, is65c816);
     return addrmode == immm || addrmode == immx || addrmode == imm8 || addrmode == imm16 || addrmode == imp8;
 }
 
+static inline bool is_absx(uint8_t opcode, bool is65c816) {
+    return get_addrmode(opcode, is65c816) == absx;
+}
+
 static inline bool is_any_absolute(uint8_t opcode, bool is65c816) {
-    void (**addrtable)() = is65c816 ? addrtable_c816 : addrtable_c02;
-    void (*addrmode)() = addrtable[opcode];
+    void *addrmode = get_addrmode(opcode, is65c816);
     return addrmode == abso || addrmode == absx || addrmode == absy || addrmode == ainx || addrmode == ind;
 }
 
 static inline bool is_any_absolute_long(uint8_t opcode, bool is65c816) {
-    void (**addrtable)() = addrtable_c816;
-    void (*addrmode)() = addrtable[opcode];
+    void *addrmode = get_addrmode(opcode, is65c816);
     return is65c816 && (addrmode == absl || addrmode == abslx);
 }
 
 static inline bool is_any_dp(uint8_t opcode, bool is65c816) {
-    void (**addrtable)() = is65c816 ? addrtable_c816 : addrtable_c02;
-    void (*addrmode)() = addrtable[opcode];
+    void *addrmode = get_addrmode(opcode, is65c816);
     return addrmode == zp || addrmode == zpx || addrmode == zpy || addrmode == indx || addrmode == indy || addrmode == ind0
         || addrmode == indl0 || addrmode == indly;
 }
@@ -577,7 +582,7 @@ static void validate_test_group(struct test_group *group) {
             continue;
         }
         if (!batch->valid) {
-            fail("INTERNAL ERROR: flags which should have been run wree not: func=%s, flags=%04b, all_penalties=%04b", group->funcname, flags, group->all_penalties);
+            fail("INTERNAL ERROR: flags which should have been run were not: func=%s, flags=%04b, all_penalties=%04b", group->funcname, flags, group->all_penalties);
         }
 
         for (int opcode = 0; opcode < 256; opcode++) {
@@ -806,17 +811,17 @@ static struct grouped_results *collect_batch_results(struct addrmode_test *batch
 }
 
 static size_t merge_opcodes(uint8_t **lhs, size_t nlhs, uint8_t *rhs, size_t nrhs) {
-    log("MERGE OPCODES:\n\tlhs = (");
-    for (size_t i = 0; i < nlhs; i++) {
-        log("%02hX", (*lhs)[i]);
-        if (i + 1 < nlhs) log(", ");
-    }
-    log(")\n\trhs = (");
-    for (size_t i = 0; i < nrhs; i++) {
-        log("%02hX", rhs[i]);
-        if (i + 1 < nrhs) log(", ");
-    }
-    logln(")");
+    // log("MERGE OPCODES:\n\tlhs = (");
+    // for (size_t i = 0; i < nlhs; i++) {
+    //     log("%02hX", (*lhs)[i]);
+    //     if (i + 1 < nlhs) log(", ");
+    // }
+    // log(")\n\trhs = (");
+    // for (size_t i = 0; i < nrhs; i++) {
+    //     log("%02hX", rhs[i]);
+    //     if (i + 1 < nrhs) log(", ");
+    // }
+    // logln(")");
     if (nlhs == nrhs && !memcmp(*lhs, rhs, nlhs)) {
         return nlhs;
     }
@@ -837,12 +842,12 @@ static size_t merge_opcodes(uint8_t **lhs, size_t nlhs, uint8_t *rhs, size_t nrh
     while (r < rhs + nrhs) *out++ = *r++;
     free(*lhs);
     *lhs = result;
-    log("\tresult = (");
-    for (ssize_t i = 0; i < out - result; i++) {
-        log("%02hX", (*lhs)[i]);
-        if (i + 1 < out - result) log(", ");
-    }
-    logln(")");
+    // log("\tresult = (");
+    // for (ssize_t i = 0; i < out - result; i++) {
+    //     log("%02hX", (*lhs)[i]);
+    //     if (i + 1 < out - result) log(", ");
+    // }
+    // logln(")");
     return out - result;
 }
 
@@ -876,8 +881,8 @@ static struct grouped_results *merge_groups(struct grouped_results **lhs, struct
         if (result_ticks_match(l->ticks, l->cycles, r->ticks, r->cycles)) {
             l->num_opcodes = merge_opcodes(&l->opcodes, l->num_opcodes, r->opcodes, r->num_opcodes);
             merge_result_ticks(l->ticks, r->ticks, l->cycles);
-            free_grouped_results(r);
             l->all_penalties |= r->all_penalties;
+            free_grouped_results(r);
             l = l->next;
             r = r->next;
         }
@@ -918,6 +923,7 @@ static bool abso_no_jmp(uint8_t opcode, bool is65c816) {
 }
 
 static void print_grouped_results(struct grouped_results *results, char const *funcname, struct common_test_attrs *attrs) {
+    logln("================================================================================");
     while (results) {
         log("%s (", funcname);
         uint8_t alphabetical_opcodes[256] = {};
@@ -943,17 +949,17 @@ static void print_grouped_results(struct grouped_results *results, char const *f
             }
         }
 
-        for (size_t i = 0; i < results->num_opcodes; i++) {
-            logln("OPCODE #%zu = %02hhX (%.3s)", i, results->opcodes[i], mnemonics_c816[results->opcodes[i]]);
-        }
+        // for (size_t i = 0; i < results->num_opcodes; i++) {
+        //     logln("OPCODE #%zu = %02hhX (%.3s)", i, results->opcodes[i], mnemonics_c816[results->opcodes[i]]);
+        // }
         uint8_t opcode = results->opcodes[0];
-        logln("OPCODE = %02hhX (%.3s)", opcode, mnemonics_c816[opcode]);
+        // logln("OPCODE = %02hhX (%.3s)", opcode, mnemonics_c816[opcode]);
         for (int i = 0; i < results->cycles; i++) {
             struct mem_access *acc = &results->ticks[i];
             log("\t%d: ", acc->tick);
             char const *data = NULL;
-            if (acc->address == data_addr) data = "DATA LOW";
-            else if (acc->address == data_addr+1) data = "DATA HI";
+            if (acc->address == data_addr) data = "DATA L";
+            else if (acc->address == data_addr+1) data = "DATA H";
 
             if (acc->acctype == ACC_NONE) logln("IO");
             else if (acc->acctype == ACC_READ) {
@@ -996,11 +1002,12 @@ static void print_grouped_results(struct grouped_results *results, char const *f
             else if (data) logln("R/W   %s (%04hX)", data, acc->address);
             else logln("R/W   %04hX", acc->address);
         }
+        logln("");
         results = results->next;
     }
 }
 
-static int test_absolute() {
+static void test_absolute() {
     char const *funcname = "absolute";
     struct c816_batch batch;
     init_c816_batch(&batch, funcname, PF_NONE | PF_BCD, abso_no_jmp);
@@ -1010,40 +1017,47 @@ static int test_absolute() {
     struct grouped_results *emu_results = collect_results(&batch.emulation);
     assert(emu_results != NULL);
     print_grouped_results(emu_results, funcname, &batch.emulation.attrs);
-    // print_group(&batch.emulation);
-    // for (uint8_t mx = 0; mx < 4; mx++) {
-    //     print_group(&batch.native[mx]);
-    // }
-
-    return 69420;
+    for (uint8_t mx = 0; mx < 4; mx++) {
+        struct grouped_results *results = collect_results(&batch.native[mx]);
+        print_grouped_results(results, funcname, &batch.native[mx].attrs);
+    }
 }
 
-// static int test_absolute_x() {
-//  bool is65c816 = true;
-//  run_batch("absolute_x", is65c816, NULL);
-//  int num_tests = 0;
-//  for (int i = 0; i < 256; i++) {
-//      if (current_run[i].valid && addrtable[i] == absx) {
-//          num_tests++;
-//          print_instruction_test(&current_run[i]);
-//      }
-//  }
+static void test_absolute_x() {
+    char const *funcname = "absolute_x";
+    struct c816_batch batch;
+    init_c816_batch(&batch, funcname, PF_NONE | PF_BCD | PF_INDEXPAGE, is_absx);
+    run_c816_batch(&batch);
+    validate_c816_batch(&batch);
 
-//  run_batch("absolute_x", is65c816, x_across_page);
-//  for (int i = 0; i < 256; i++) {
-//      if (current_run[i].valid && addrtable[i] == absx) {
-//          num_tests++;
-//          print_instruction_test(&current_run[i]);
-//      }
-//  }
+    struct grouped_results *emu_results = collect_results(&batch.emulation);
+    assert(emu_results != NULL);
+    print_grouped_results(emu_results, funcname, &batch.emulation.attrs);
+    for (uint8_t mx = 0; mx < 4; mx++) {
+        struct grouped_results *results = collect_results(&batch.native[mx]);
+        print_grouped_results(results, funcname, &batch.native[mx].attrs);
+    }
+    // bool is65c816 = true;
+    // run_batch("absolute_x", is65c816, NULL);
+    // int num_tests = 0;
+    // for (int i = 0; i < 256; i++) {
+    //     if (current_run[i].valid && addrtable[i] == absx) {
+    //         num_tests++;
+    //         print_instruction_test(&current_run[i]);
+    //     }
+    // }
 
-//  return num_tests;
-// }
+    // run_batch("absolute_x", is65c816, x_across_page);
+    // for (int i = 0; i < 256; i++) {
+    //     if (current_run[i].valid && addrtable[i] == absx) {
+    //         num_tests++;
+    //         print_instruction_test(&current_run[i]);
+    //     }
+    // }
+}
 
 int main() {
-    int num_tests = 0;
-    num_tests += test_absolute();
-    // num_tests += test_absolute_x();
-    logln("%d instructions tested", num_tests);
+    test_absolute();
+    test_absolute_x();
     return 0;
 }
