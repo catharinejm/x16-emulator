@@ -13,8 +13,8 @@ build/%.o: ../../%.c
 	@mkdir -p build/
 	gcc $(CFLAGS) -I./fake_sdl -Wno-discarded-qualifiers -o $@ -c $<
 
-$(EXE): $(OBJECTS)
-	gcc $(CFLAGS) -o $@ $^
+$(EXE): build-emulator $(OBJECTS)
+	gcc $(CFLAGS) -o $@ $(filter %.o,$^)
 
 .PHONY: build
 build: $(EXE)
@@ -28,12 +28,18 @@ build-asm:
 	$(MAKE) -C asm
 
 .PHONY: run
-run: $(EXE) build-emulator build-asm
+run: $(EXE) build-asm
 	@./$(EXE) $(ARGS)
 
 .PHONY: clean
 clean:
 	rm -rfv build/
+
+.PHONY: clean-all
+clean-all:
+	$(MAKE) -C ../../.. clean
+	$(MAKE) -C asm clean
+	$(MAKE) clean
 
 .PHONY: debug
 debug: $(EXE) build-asm
