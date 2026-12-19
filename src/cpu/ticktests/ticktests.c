@@ -678,90 +678,14 @@ static void run_c816_batch(struct c816_batch *batch) {
     }
 }
 
-static int find_differences(struct addrmode_test *batch, int comparator_opcode, uint8_t *opcodes, int num_opcodes) {
-    int num_differences = 0;
-    struct instruction_test *comparator = &batch->results[comparator_opcode];
-    for (int i = 0; i < num_opcodes; i++) {
-        uint8_t opcode = opcodes[i];
-        struct instruction_test *t = &batch->results[opcode];
-        if (!has_same_cycle_layout(comparator, t)) {
-            opcodes[num_differences++] = opcode;
-        }
-    }
-    return num_differences;
-}
-
 struct logfile {
     char const *path;
     int fd;
 };
 
-// static struct logfile c02_log;
-// static struct logfile c816_emulation_log;
-// static struct logfile c816_native_logs[4];
-
-static void print_batch(struct addrmode_test *batch) {
-    int test_count = 0;
-    uint8_t used_opcodes[256] = {};
-    for (int opcode = 0; opcode < 256; opcode++) {
-        struct instruction_test *t = &batch->results[opcode];
-        if (!t->valid) continue;
-        used_opcodes[test_count++] = opcode;
-    }
-    if (test_count == 0) {
-        log("ERROR: no tests were run for batch %s ", batch->funcname);
-        print_attrs(&batch->attrs);
-        exit(1);
-    }
-    int nbatches = 1;
-    int opcodes_left = test_count - 1;
-    for (;;) {
-        int diffs = find_differences(batch, used_opcodes[nbatches-1], used_opcodes+nbatches, opcodes_left);
-        if (diffs == 0) break;
-        opcodes_left = diffs;
-        nbatches++;
-    }
-
-    logln("%s %s PIX=%d PDP=%d PBCD=%d has %d cycle layout%s:",
-          batch->funcname, attrs_str(&batch->attrs),
-          (batch->penalties & PF_INDEXPAGE) != 0,
-          (batch->penalties & PF_DPALIGN) != 0,
-          (batch->penalties & PF_BCD) != 0,
-          nbatches, nbatches == 1 ? "" : "s");
-    for (int i = 0; i < nbatches; i++) {
-        struct instruction_test *t = &batch->results[used_opcodes[i]];
-        char line[16] = "";
-        int32_t ea;
-        disasm(t->pc, 0, TESTPROG, line, sizeof(line)-1, 0, t->status, &ea);
-        logln("\t%s", line);
-        for (int i = 0; i < t->cycles; i++) {
-            struct mem_access acc = t->ticks[i];
-            if (acc.acctype == ACC_NONE)
-                logln("\t%u: IO", acc.tick);
-            else {
-                int addrdiff = acc.address - t->pc;
-                char addr[16] = "";
-                if (addrdiff >= 0 && addrdiff < 5)
-                    snprintf(addr, sizeof(addr), "PC+%d", addrdiff);
-                else
-                    snprintf(addr, sizeof(addr), "%04X", acc.address);
-
-                if (acc.acctype == ACC_READ)
-                    logln("\t%u: READ  %s", acc.tick, addr);
-                else
-                    logln("\t%u: WRITE %s", acc.tick, addr);
-            }
-        }
-        logln("");
-    }
-}
-
-static void print_group(struct test_group *group) {
-    for (int flags = 0; flags < PENALTYFLAGS_BOUND; flags++) {
-        struct addrmode_test *batch = &group->tests[flags];
-        if (batch->valid) print_batch(batch);
-    }
-}
+__attribute__((unused)) static struct logfile c02_log;
+__attribute__((unused)) static struct logfile c816_emulation_log;
+__attribute__((unused)) static struct logfile c816_native_logs[4];
 
 struct grouped_results {
     uint8_t *opcodes;
