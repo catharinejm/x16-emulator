@@ -44,3 +44,7 @@ clean-all:
 .PHONY: debug
 debug: $(EXE) build-asm
 	gdb $(shell [[ $$TERM = DUMB ]] || echo '-tui') --args $(EXE)
+
+.PHONY: valgrind
+valgrind: $(EXE) build-asm
+	valgrind --leak-check=full --track-origins=yes $<

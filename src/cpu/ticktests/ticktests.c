@@ -855,11 +855,19 @@ static size_t merge_opcodes(uint8_t **lhs, size_t nlhs, uint8_t *rhs, size_t nrh
     return out - result;
 }
 
-static inline void free_grouped_results(struct grouped_results *g) {
+static inline void free_grouped_results_node(struct grouped_results *g) {
     if (!g) return;
     free(g->opcodes);
     free(g->ticks);
     free(g);
+}
+
+static void free_grouped_results_list(struct grouped_results *g) {
+	while (g) {
+		struct grouped_results *gnext = g->next;
+		free_grouped_results_node(g);
+		g = gnext;
+	}
 }
 
 static void merge_result_ticks(struct mem_access *lhs, struct mem_access *rhs, int cycles) {
@@ -886,9 +894,10 @@ static struct grouped_results *merge_groups(struct grouped_results **lhs, struct
             l->num_opcodes = merge_opcodes(&l->opcodes, l->num_opcodes, r->opcodes, r->num_opcodes);
             merge_result_ticks(l->ticks, r->ticks, l->cycles);
             l->all_penalties |= r->all_penalties;
-            free_grouped_results(r);
+			struct grouped_results *rnext = r->next;
+            free_grouped_results_node(r);
             l = l->next;
-            r = r->next;
+            r = rnext;
         }
         else if (l->next) {
             l = l->next;
@@ -1132,20 +1141,27 @@ struct test_init_values all_c816_tests[] = {
     { "relative_cross_page", PF_NONE, is_any_rel },
 };
 
+static void cleanup_results(struct grouped_results **gp) {
+	free_grouped_results_list(*gp);
+}
+
 static void run_c816_test(struct test_init_values init) {
-    struct c816_batch batch;
+	// oopsies batch is huge (~3.7M)... just make it static, it's single use anyway
+    static struct c816_batch batch;
     init_c816_batch(&batch, init.funcname, init.all_penalties, init.opcode_filter);
     run_c816_batch(&batch);
     validate_c816_batch(&batch);
 
-    struct grouped_results *emu_results = collect_results(&batch.emulation);
-    // assert(emu_results != NULL);
 	{
+		__attribute__((cleanup(cleanup_results)))
+			struct grouped_results *emu_results = collect_results(&batch.emulation);
+
 		bindoutput(c816_emulation_log);
 		print_grouped_results(emu_results, init.funcname, &batch.emulation.attrs, true);
 	}
     for (uint8_t mx = 0; mx < 4; mx++) {
-        struct grouped_results *results = collect_results(&batch.native[mx]);
+		__attribute__((cleanup(cleanup_results)))
+			struct grouped_results *results = collect_results(&batch.native[mx]);
 		bindoutput(c816_native_logs[mx]);
         print_grouped_results(results, init.funcname, &batch.native[mx].attrs, true);
     }
