@@ -1180,9 +1180,9 @@ static void run_c816_test(struct test_init_values init) {
 
 static void create_dir_for_file(char const *path) {
     char copy[256] = {};
-    strncpy(copy, path, sizeof(copy));
-    if (copy[sizeof(copy)-1] != '\0')
-        fail("path too long! %.*s...", (int)sizeof(copy), copy);
+    if (strnlen(path, sizeof(copy)) == sizeof(copy))
+        fail("path too long! %.*s...", (int)sizeof(copy), path);
+    strncpy(copy, path, sizeof(copy)-1);
     char *dirpart = "";
     size_t missing_parts = 0;
     while (strcmp(dirpart, ".") && strcmp(dirpart, "/")) {
