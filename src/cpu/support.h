@@ -111,6 +111,16 @@ uint16_t direct_page_add(uint16_t offset) {
 #define incsp() increment_wrap_at_page_boundary(&regs.sp)
 #define decsp() decrement_wrap_at_page_boundary(&regs.sp)
 
+uint8_t read6502(uint16_t address, uint8_t bank) {
+	clockticks6502++;
+	return read6502_impl(address, bank);
+}
+
+void write6502(uint16_t address, uint8_t bank, uint8_t value) {
+	clockticks6502++;
+	write6502_impl(address, bank, value);
+}
+
 void push16(uint16_t pushval) {
     write6502(regs.sp, 0, (pushval >> 8) & 0xFF);
     decsp();

@@ -29,9 +29,10 @@
  * Fake6502 requires you to provide two external     *
  * functions:                                        *
  *                                                   *
- * uint8_t read6502(uint16_t address, uint8_t bank)  *
- * void write6502(uint16_t address, uint8_t bank,    *
- * uint8_t value)                                    *
+ * uint8_t read6502_impl(uint16_t address,           *
+ *   uint8_t bank)                                   *
+ * void write6502_impl(uint16_t address,             *
+ *   uint8_t bank, uint8_t value)                    *
  *                                                   *
  * You may optionally pass Fake6502 the pointer to a *
  * function which you want to be called after every  *
@@ -110,8 +111,8 @@ uint8_t penaltyaddr;
 uint8_t waiting = 0;
 
 //externally supplied functions
-extern uint8_t read6502(uint16_t address, uint8_t bank);
-extern void write6502(uint16_t address, uint8_t bank, uint8_t value);
+extern uint8_t read6502_impl(uint16_t address, uint8_t bank);
+extern void write6502_impl(uint16_t address, uint8_t bank, uint8_t value);
 extern void stop6502(uint16_t address, uint8_t bank);
 extern void vp6502();
 extern uint8_t memory_get_ram_bank();

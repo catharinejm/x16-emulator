@@ -12,6 +12,8 @@ extern void step6502();
 extern void exec6502(uint32_t tickcount);
 extern void irq6502();
 extern void nmi6502();
+extern uint8_t read6502(uint16_t address, uint8_t bank);
+extern void write6502(uint16_t address, uint8_t bank, uint8_t value);
 extern uint64_t clockticks6502;
 extern uint8_t waiting;
 extern bool warn_rockwell;

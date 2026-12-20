@@ -162,7 +162,7 @@ static const char *format_addr(uint16_t address, uint8_t bank, uint8_t x16Bank) 
 }
 
 uint8_t
-read6502(uint16_t address, uint8_t bank) {
+read6502_impl(uint16_t address, uint8_t bank) {
 	if (!is_gen2) bank = 0;
 	// Report access to uninitialized RAM (if option selected)
 	if (reportUninitializedAccess) {
@@ -201,13 +201,12 @@ read6502(uint16_t address, uint8_t bank) {
       }
     }
 
-	return real_read6502(address, bank, false, USE_CURRENT_X16_BANK);
+	return real_read6502_impl(address, bank, false, USE_CURRENT_X16_BANK);
 }
 
 uint8_t
-real_read6502(uint16_t address, uint8_t bank, bool debugOn, int16_t x16Bank)
+real_read6502_impl(uint16_t address, uint8_t bank, bool debugOn, int16_t x16Bank)
 {
-	if (!debugOn) clockticks6502++;
 	if (is_gen2 && bank != 0) { // RAM
 		if (bank < num_banks) {
 			return RAM[bank * BANK_SIZE + address];
@@ -267,9 +266,8 @@ real_read6502(uint16_t address, uint8_t bank, bool debugOn, int16_t x16Bank)
 }
 
 void
-write6502(uint16_t address, uint8_t bank, uint8_t value)
+write6502_impl(uint16_t address, uint8_t bank, uint8_t value)
 {
-	clockticks6502++;
 	if (!is_gen2) bank = 0;
 
 	if(reportUsageStatisticsFilename!=NULL) {
