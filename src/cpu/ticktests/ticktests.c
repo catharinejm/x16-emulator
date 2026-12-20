@@ -48,8 +48,12 @@ static inline void restore_output(void *filep) {
     $OUTPUT = *(FILE**)filep;
 }
 
+#define gensym1(SYM, CTR) SYM##$##CTR
+#define gensym0(SYM, CTR) gensym1(SYM, CTR)
+#define gensym(SYM) gensym0(SYM, __COUNTER__)
+
 #define bindoutput(FILEP) \
-    __attribute__((cleanup(restore_output))) FILE *__OUT = $OUTPUT; \
+    __attribute__((cleanup(restore_output))) FILE *gensym(__OUT) = $OUTPUT; \
     $OUTPUT = (FILEP);
 
 
@@ -761,6 +765,7 @@ static int partition_opcodes(struct addrmode_test *batch, int comparator_opcode,
         if (num_matches == tail) break;
         uint8_t opcode = opcodes[num_matches];
         struct instruction_test *t = &batch->results[opcode];
+        // has_same_cycle_layout requires exact match- we fold mismatches read/write pairs later on
         if (has_same_cycle_layout(comparator, t)) num_matches++;
         else {
             uint8_t tailopcode = opcodes[tail-1];
@@ -803,8 +808,6 @@ static struct grouped_results *collect_batch_results(struct addrmode_test *batch
         uint8_t *remaining = matches + 1;
         int num_matches = partition_opcodes(batch, comparator, remaining, opcodes_left - 1);
 
-        // set for next iteration
-
         num_matches++; // include comparator
         struct grouped_results *g = zalloc_obj(*g);
 
@@ -819,7 +822,7 @@ static struct grouped_results *collect_batch_results(struct addrmode_test *batch
         g->cycles = t->cycles;
 
         g->all_penalties = batch->penalties;
-        // HACK merge_groups combines read/write ticks which partition doesn't do -_-
+        // fold new group into existing list. merge_groups folds read/write ticks
         results = merge_groups(results, g);
 
         matches += num_matches;
@@ -886,6 +889,7 @@ static struct grouped_results *merge_groups(struct grouped_results *lhs, struct 
     struct grouped_results *r = rhs;
     struct grouped_results *rprev = NULL;
     while (l && r) {
+        // result_ticks_match considers READ and WRITE to be a match. only IO (ACC_NONE) doesn't match with an access
         if (result_ticks_match(l->ticks, l->cycles, r->ticks, r->cycles)) {
             l->num_opcodes = merge_opcodes(&l->opcodes, l->num_opcodes, r->opcodes, r->num_opcodes);
             merge_result_ticks(l->ticks, r->ticks, l->cycles);
