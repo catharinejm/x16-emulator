@@ -784,7 +784,7 @@ static int compare_opcode(void const *lp, void const *rp, void *mnemonicsp) {
     return strncmp(mnemonics[l], mnemonics[r], 3);
 }
 
-static struct grouped_results *merge_groups(struct grouped_results **lhs, struct grouped_results **rhs);
+static struct grouped_results *merge_groups(struct grouped_results *lhs, struct grouped_results *rhs);
 
 static struct grouped_results *collect_batch_results(struct addrmode_test *batch) {
     struct grouped_results *results = NULL;
@@ -820,7 +820,7 @@ static struct grouped_results *collect_batch_results(struct addrmode_test *batch
 
         g->all_penalties = batch->penalties;
         // HACK merge_groups combines read/write ticks which partition doesn't do -_-
-        results = merge_groups(&results, &g);
+        results = merge_groups(results, g);
 
         matches += num_matches;
         opcodes_left -= num_matches;
@@ -878,17 +878,12 @@ static void merge_result_ticks(struct mem_access *lhs, struct mem_access *rhs, i
     }
 }
 
-static struct grouped_results *merge_groups(struct grouped_results **lhs, struct grouped_results **rhs) {
-    if (!*lhs) {
-        *lhs = *rhs;
-        *rhs = NULL;
-    }
-
+static struct grouped_results *merge_groups(struct grouped_results *lhs, struct grouped_results *rhs) {
     struct grouped_results *results = NULL;
-    struct grouped_results **rtail = &results;
+    struct grouped_results **endp = &results;
 
-    struct grouped_results *l = *lhs;
-    struct grouped_results *r = *rhs;
+    struct grouped_results *l = lhs;
+    struct grouped_results *r = rhs;
     struct grouped_results *rprev = NULL;
     while (l && r) {
         if (result_ticks_match(l->ticks, l->cycles, r->ticks, r->cycles)) {
@@ -898,9 +893,9 @@ static struct grouped_results *merge_groups(struct grouped_results **lhs, struct
 
             struct grouped_results *lnext = l->next;
 
-            *rtail = l;
+            *endp = l;
             l->next = NULL;
-            rtail = &l->next;
+            endp = &l->next;
 
             l = lnext;
 
@@ -908,7 +903,7 @@ static struct grouped_results *merge_groups(struct grouped_results **lhs, struct
             free_grouped_results_node(r);
 
             if (rprev) rprev->next = rnext;
-            else *rhs = rnext;
+            else rhs = rnext;
 
             r = rnext;
         }
@@ -918,18 +913,18 @@ static struct grouped_results *merge_groups(struct grouped_results **lhs, struct
         }
         else {
             struct grouped_results *lnext = l->next;
-            *rtail = l;
+            *endp = l;
             l->next = NULL;
-            rtail = &l->next;
+            endp = &l->next;
 
             l = lnext;
 
-            r = *rhs;
+            r = rhs;
             rprev = NULL;
         }
     }
-    if (l) *rtail = l;
-    else *rtail = r;
+    if (l) *endp = l;
+    else *endp = r;
 
     return results;
 }
@@ -940,7 +935,7 @@ static struct grouped_results *collect_results(struct test_group *group) {
         struct addrmode_test *batch = &group->tests[flags];
         if (batch->valid) {
             struct grouped_results *g = collect_batch_results(batch);
-            results = merge_groups(&results, &g);
+            results = merge_groups(results, g);
         }
     }
     return results;
