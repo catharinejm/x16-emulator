@@ -51,7 +51,7 @@ static void imm16() {
 
 static uint16_t _compute_zp() {
     // compute dp address assuming no register offset
-    uint16_t imm_value = (uint16_t) read6502((uint16_t)regs.pc++, regs.k);
+    uint16_t imm_value = (uint16_t) tick_read6502((uint16_t)regs.pc++, regs.k);
 
     if (regs.dp & 0x00FF) {
         clockticks6502++;
@@ -63,15 +63,15 @@ static uint16_t _compute_zp() {
 static void _zp_long_with_offset(uint16_t offset) {
     // [dp] and [dp],Y have the same cycle layout, so they can share this function
     uint16_t eahelp;
-    eahelp = (uint16_t)read6502(regs.pc++, regs.k);
+    eahelp = (uint16_t)tick_read6502(regs.pc++, regs.k);
 
     if (regs.dp & 0x00FF) {
         clockticks6502++;
     }
 
-    ea = (uint32_t)read6502(direct_page_add(eahelp), 0);
-    ea |= ((uint32_t)read6502(direct_page_add(eahelp + 1), 0) << 8);
-    ea |= ((uint32_t)read6502(direct_page_add(eahelp + 2), 0) << 16);
+    ea = (uint32_t)tick_read6502(direct_page_add(eahelp), 0);
+    ea |= ((uint32_t)tick_read6502(direct_page_add(eahelp + 1), 0) << 8);
+    ea |= ((uint32_t)tick_read6502(direct_page_add(eahelp + 2), 0) << 16);
     ea = mask_long_addr(ea + offset);
 }
 
@@ -90,33 +90,33 @@ static void zpy() { //zero-page,Y
 }
 
 static void rel() { //relative for branch ops (8-bit immediate value, sign-extended)
-    reladdr = (uint16_t)read6502(regs.pc++, regs.k);
+    reladdr = (uint16_t)tick_read6502(regs.pc++, regs.k);
     if (reladdr & 0x80) reladdr |= 0xFF00;
 }
 
 static void rel16() { //relative for PER and BRL (16-bit immediate value)
-    reladdr = (uint16_t)read6502(regs.pc++, regs.k);
-    reladdr |= ((uint16_t)read6502(regs.pc++, regs.k) << 8);
+    reladdr = (uint16_t)tick_read6502(regs.pc++, regs.k);
+    reladdr |= ((uint16_t)tick_read6502(regs.pc++, regs.k) << 8);
     clockticks6502++; // add cycle for adding to PC
 }
 
 static void abso() { //absolute
-    uint16_t addr = read6502(regs.pc++, regs.k);
-    addr |= ((uint16_t)read6502(regs.pc++, regs.k) << 8);
+    uint16_t addr = tick_read6502(regs.pc++, regs.k);
+    addr |= ((uint16_t)tick_read6502(regs.pc++, regs.k) << 8);
     ea = addr_with_db(addr);
 }
 
 static void absl() { // absolute long
     if (opcode == 0x22) return; // JSL interleaves reads with pushes, handled in jsl()
-    ea = read6502(regs.pc++, regs.k);
-    ea |= (uint32_t)read6502(regs.pc++, regs.k) << 8;
-    ea |= (uint32_t)read6502(regs.pc++, regs.k) << 16;
+    ea = tick_read6502(regs.pc++, regs.k);
+    ea |= (uint32_t)tick_read6502(regs.pc++, regs.k) << 8;
+    ea |= (uint32_t)tick_read6502(regs.pc++, regs.k) << 16;
 }
 
 static void absx() { //absolute,X
     uint16_t startpage;
-    uint16_t addr = read6502(regs.pc, regs.k);
-    addr |= (uint16_t)read6502(regs.pc+1, regs.k) << 8;
+    uint16_t addr = tick_read6502(regs.pc, regs.k);
+    addr |= (uint16_t)tick_read6502(regs.pc+1, regs.k) << 8;
     ea = addr_with_db(addr);
     startpage = ea & 0xFF00;
     ea = mask_long_addr(ea + regs.x);
@@ -137,9 +137,9 @@ static void absx() { //absolute,X
 }
 
 static void abslx() { // absolute long, X
-    ea = (uint32_t)read6502(regs.pc, regs.k);
-    ea |= ((uint32_t)read6502(regs.pc+1, regs.k) << 8);
-    ea |= ((uint32_t)read6502(regs.pc+2, regs.k) << 16);
+    ea = (uint32_t)tick_read6502(regs.pc, regs.k);
+    ea |= ((uint32_t)tick_read6502(regs.pc+1, regs.k) << 8);
+    ea |= ((uint32_t)tick_read6502(regs.pc+2, regs.k) << 16);
     ea = mask_long_addr(ea + regs.x);
 
     regs.pc += 3;
@@ -147,8 +147,8 @@ static void abslx() { // absolute long, X
 
 static void absy() { //absolute,Y
     uint16_t startpage;
-    uint16_t addr = (uint16_t)read6502(regs.pc, regs.k);
-    addr |= ((uint16_t)read6502(regs.pc+1, regs.k) << 8);
+    uint16_t addr = (uint16_t)tick_read6502(regs.pc, regs.k);
+    addr |= ((uint16_t)tick_read6502(regs.pc+1, regs.k) << 8);
     ea = addr_with_db(addr);
     startpage = ea & 0xFF00;
     ea = mask_long_addr(ea + regs.y);
@@ -162,8 +162,8 @@ static void absy() { //absolute,Y
 
 static void ind() { //indirect - used for jmp, which assumes the pointer is in bank 0!
     uint16_t eahelp, eahelp2;
-    eahelp = (uint16_t)read6502(regs.pc, regs.k);
-    eahelp |= ((uint16_t)read6502(regs.pc+1, regs.k) << 8);
+    eahelp = (uint16_t)tick_read6502(regs.pc, regs.k);
+    eahelp |= ((uint16_t)tick_read6502(regs.pc+1, regs.k) << 8);
     //
     //      The 6502 page boundary wraparound bug does not occur on a 65C02.
     //
@@ -174,33 +174,33 @@ static void ind() { //indirect - used for jmp, which assumes the pointer is in b
     if (!regs.is65c816) clockticks6502++;
 
     eahelp2 = (eahelp+1) & 0xFFFF;
-    ea = (uint16_t)read6502(eahelp, 0);
-    ea |= ((uint16_t)read6502(eahelp2, 0) << 8);
+    ea = (uint16_t)tick_read6502(eahelp, 0);
+    ea |= ((uint16_t)tick_read6502(eahelp2, 0) << 8);
 
     regs.pc += 2;
 }
 
 static void aindl() { // [addr]    uint16_t eahelp, eahelp2;
     uint16_t eahelp, eahelp2;
-    eahelp = (uint16_t)read6502(regs.pc, regs.k);
-    eahelp |= ((uint16_t)read6502(regs.pc+1, regs.k) << 8);
+    eahelp = (uint16_t)tick_read6502(regs.pc, regs.k);
+    eahelp |= ((uint16_t)tick_read6502(regs.pc+1, regs.k) << 8);
     eahelp2 = (eahelp+1) & 0xFFFF;
-    ea = (uint32_t)read6502(eahelp, 0);
-    ea |= ((uint32_t)read6502(eahelp2, 0) << 8);
-    ea |= ((uint16_t)read6502((eahelp2 + 1) & 0xFFFF, 0) << 16);
+    ea = (uint32_t)tick_read6502(eahelp, 0);
+    ea |= ((uint32_t)tick_read6502(eahelp2, 0) << 8);
+    ea |= ((uint16_t)tick_read6502((eahelp2 + 1) & 0xFFFF, 0) << 16);
     regs.pc += 2;
 }
 
 static void ind0() { // (zp)
     uint16_t eahelp;
-    eahelp = (uint16_t)read6502(regs.pc++, regs.k);
+    eahelp = (uint16_t)tick_read6502(regs.pc++, regs.k);
 
     if (regs.dp & 0x00FF) {
         clockticks6502++;
     }
 
-    ea = (uint16_t)read6502(direct_page_add(eahelp), 0);
-    ea |= ((uint16_t)read6502(direct_page_add(eahelp + 1), 0) << 8);
+    ea = (uint16_t)tick_read6502(direct_page_add(eahelp), 0);
+    ea |= ((uint16_t)tick_read6502(direct_page_add(eahelp + 1), 0) << 8);
 }
 
 static void indl0() { // [dp]
@@ -209,27 +209,27 @@ static void indl0() { // [dp]
 
 static void indx() { // (indirect,X)
     uint16_t eahelp;
-    eahelp = (uint16_t)read6502(regs.pc++, regs.k) + regs.x;
+    eahelp = (uint16_t)tick_read6502(regs.pc++, regs.k) + regs.x;
 
     clockticks6502++; // 1 cycle to add .X
     if (regs.dp & 0x00FF) {
         clockticks6502++;
     }
 
-    ea = (uint16_t)read6502(direct_page_add(eahelp), 0);
-    ea |= ((uint16_t)read6502(direct_page_add(eahelp + 1), 0) << 8);
+    ea = (uint16_t)tick_read6502(direct_page_add(eahelp), 0);
+    ea |= ((uint16_t)tick_read6502(direct_page_add(eahelp + 1), 0) << 8);
 }
 
 static void indy() { // (indirect),Y
     uint16_t eahelp, startpage;
-    eahelp = (uint16_t)read6502(regs.pc++, regs.k);
+    eahelp = (uint16_t)tick_read6502(regs.pc++, regs.k);
 
     if (regs.dp & 0x00FF) {
         clockticks6502++;
     }
 
-    ea = (uint16_t)read6502(direct_page_add(eahelp), 0);
-    ea |= ((uint16_t)read6502(direct_page_add(eahelp + 1), 0) << 8);
+    ea = (uint16_t)tick_read6502(direct_page_add(eahelp), 0);
+    ea |= ((uint16_t)tick_read6502(direct_page_add(eahelp + 1), 0) << 8);
     startpage = ea & 0xFF00;
     ea += regs.y;
 
@@ -244,38 +244,38 @@ static void indly() { // [dp],Y
 
 static void ind0p() { // (zp) used by PEI, which doesn't do wraparound calculations
     uint16_t eahelp;
-    eahelp = (uint16_t)read6502(regs.pc++, regs.k);
+    eahelp = (uint16_t)tick_read6502(regs.pc++, regs.k);
     if (regs.dp & 0x00FF) {
         clockticks6502++;
     }
-    ea = (uint16_t)read6502(regs.dp + eahelp, 0);
-    ea |= ((uint16_t)read6502(regs.dp + eahelp + 1, 0) << 8);
+    ea = (uint16_t)tick_read6502(regs.dp + eahelp, 0);
+    ea |= ((uint16_t)tick_read6502(regs.dp + eahelp + 1, 0) << 8);
 }
 
 static void zprel() { // zero-page, relative for branch ops (8-bit immediatel value, sign-extended) - only used for the 65C02's Rockwell extensions
-	ea = (uint16_t)read6502(regs.pc, 0);
-	reladdr = (uint16_t)read6502(regs.pc+1, 0);
+	ea = (uint16_t)tick_read6502(regs.pc, 0);
+	reladdr = (uint16_t)tick_read6502(regs.pc+1, 0);
 	if (reladdr & 0x80) reladdr |= 0xFF00;
 
 	regs.pc += 2;
 }
 
 static void sr() { // absolute,S
-    ea = regs.sp + (uint16_t)read6502(regs.pc++, regs.k);
+    ea = regs.sp + (uint16_t)tick_read6502(regs.pc++, regs.k);
     clockticks6502++; // 1 cycle for adding .S
 }
 
 static void sridy() { // (indirect,S),Y
     uint16_t eahelp;
-    eahelp = regs.sp + (uint16_t)read6502(regs.pc++, regs.k);
+    eahelp = regs.sp + (uint16_t)tick_read6502(regs.pc++, regs.k);
     clockticks6502++; // 1 cycle for adding .S
-    ea = (uint16_t)read6502(eahelp, 0);
-    ea |= ((uint16_t)read6502(eahelp + 1, 0) << 8);
+    ea = (uint16_t)tick_read6502(eahelp, 0);
+    ea |= ((uint16_t)tick_read6502(eahelp + 1, 0) << 8);
     ea += (uint16_t)regs.y;
     clockticks6502++; // 1 cycle for adding .Y
 }
 
 static void bmv() { // block move
-    uint8_t dest = read6502(regs.pc++, regs.k);
-    ea = (read6502(regs.pc++, regs.k) << 8) | dest;
+    uint8_t dest = tick_read6502(regs.pc++, regs.k);
+    ea = (tick_read6502(regs.pc++, regs.k) << 8) | dest;
 }

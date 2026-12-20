@@ -111,34 +111,44 @@ uint16_t direct_page_add(uint16_t offset) {
 #define incsp() increment_wrap_at_page_boundary(&regs.sp)
 #define decsp() decrement_wrap_at_page_boundary(&regs.sp)
 
+uint8_t tick_read6502(uint16_t address, uint8_t bank) {
+	clockticks6502++;
+	return read6502(address, bank);
+}
+
+void tick_write6502(uint16_t address, uint8_t bank, uint8_t value) {
+	clockticks6502++;
+	write6502(address, bank, value);
+}
+
 void push16(uint16_t pushval) {
-    write6502(regs.sp, 0, (pushval >> 8) & 0xFF);
+    tick_write6502(regs.sp, 0, (pushval >> 8) & 0xFF);
     decsp();
-    write6502(regs.sp, 0, pushval & 0xFF);
+    tick_write6502(regs.sp, 0, pushval & 0xFF);
     decsp();
 }
 
 void push8(uint8_t pushval) {
-    write6502(regs.sp, 0, pushval);
+    tick_write6502(regs.sp, 0, pushval);
     decsp();
 }
 
 uint16_t pull16() {
     incsp();
-    uint16_t temp16 = read6502(regs.sp, 0);
+    uint16_t temp16 = tick_read6502(regs.sp, 0);
     incsp();
-    temp16 |= (uint16_t) read6502(regs.sp, 0) << 8;
+    temp16 |= (uint16_t) tick_read6502(regs.sp, 0) << 8;
     return temp16;
 }
 
 uint8_t pull8() {
     incsp();
-    uint8_t value = read6502(regs.sp, 0);
+    uint8_t value = tick_read6502(regs.sp, 0);
     return value;
 }
 
 void reset6502(bool c816) {
-    regs.pc = (uint16_t)read6502(0xFFFC, 0) | ((uint16_t)read6502(0xFFFD, 0) << 8);
+    regs.pc = (uint16_t)tick_read6502(0xFFFC, 0) | ((uint16_t)tick_read6502(0xFFFD, 0) << 8);
     regs.c = 0;
     regs.x = 0;
     regs.y = 0;
@@ -198,8 +208,8 @@ void interrupt6502(enum InterruptType vector) {
     vp6502();
 
     uint16_t vector_address = (regs.e ? 0xFFF0 : 0xFFE0) + (uint8_t) vector;
-    uint16_t new_pc = (uint16_t) read6502(vector_address, 0);
-    new_pc |= (uint16_t) read6502(vector_address + 1, 0) << 8;
+    uint16_t new_pc = (uint16_t) tick_read6502(vector_address, 0);
+    new_pc |= (uint16_t) tick_read6502(vector_address + 1, 0) << 8;
     regs.pc = new_pc;
 }
 

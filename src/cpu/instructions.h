@@ -167,7 +167,7 @@ static void bpl() {
 }
 
 static void brk() {
-    (void)read6502(regs.pc++, regs.k); // Read and discard signature byte
+    (void)tick_read6502(regs.pc++, regs.k); // Read and discard signature byte
 
     interrupt6502(INT_BRK);
 }
@@ -222,7 +222,7 @@ static void cmp() {
 }
 
 static void cop() {
-    (void)read6502(regs.pc++, regs.k); // Read and discard signature byte
+    (void)tick_read6502(regs.pc++, regs.k); // Read and discard signature byte
 
     interrupt6502(INT_COP);
 }
@@ -370,24 +370,24 @@ static void jsr() {
 
 static void jsr_ainx() {
     // jsr (addr, X) pushes to the stack in between addr reads
-    uint16_t ealo = read6502(regs.pc++, regs.k);
+    uint16_t ealo = tick_read6502(regs.pc++, regs.k);
     push16(regs.pc); // not pc-1, pc is still pointing to the last byte of the address
-    uint16_t eahelp = (((uint16_t)read6502(regs.pc++, regs.k)) << 8) | (ealo & 0x00FF);
+    uint16_t eahelp = (((uint16_t)tick_read6502(regs.pc++, regs.k)) << 8) | (ealo & 0x00FF);
     clockticks6502++; // 1 cycle for adding .X
     eahelp = (eahelp + regs.x) & 0xFFFF;
     // Does ea even matter in this instruction?
-    ea = read6502(eahelp, regs.k);
-    ea |= ((uint32_t)read6502(eahelp+1, regs.k) << 8);
+    ea = tick_read6502(eahelp, regs.k);
+    ea |= ((uint32_t)tick_read6502(eahelp+1, regs.k) << 8);
     regs.pc = ea;
 }
 
 static void jsl() {
     // jsl pushes to the stack between addr reads
-    uint16_t addr = read6502(regs.pc++, regs.k);
-    addr |= ((uint16_t)read6502(regs.pc++, regs.k)) << 8;
+    uint16_t addr = tick_read6502(regs.pc++, regs.k);
+    addr |= ((uint16_t)tick_read6502(regs.pc++, regs.k)) << 8;
     push8(regs.k);
     clockticks6502++; // 1 cycle IO
-    uint8_t k = read6502(regs.pc++, regs.k);
+    uint8_t k = tick_read6502(regs.pc++, regs.k);
     push16(regs.pc - 1);
     ea = (((uint32_t)k) << 16) | (uint32_t)addr;
     regs.pc = addr;
@@ -893,9 +893,9 @@ static void mvn() {
     regs.db = destBank;
 
     if (index_16bit()) {
-        write6502(regs.y++, destBank, read6502(regs.x++, sourceBank));
+        tick_write6502(regs.y++, destBank, tick_read6502(regs.x++, sourceBank));
     } else {
-        write6502(regs.yl++, destBank, read6502(regs.xl++, sourceBank));
+        tick_write6502(regs.yl++, destBank, tick_read6502(regs.xl++, sourceBank));
     }
     if (--regs.c != 0xFFFF) {
         regs.pc -= 3;
@@ -909,9 +909,9 @@ static void mvp() {
     regs.db = ea;
 
     if (index_16bit()) {
-        write6502(regs.y--, destBank, read6502(regs.x--, sourceBank));
+        tick_write6502(regs.y--, destBank, tick_read6502(regs.x--, sourceBank));
     } else {
-        write6502(regs.yl--, destBank, read6502(regs.xl--, sourceBank));
+        tick_write6502(regs.yl--, destBank, tick_read6502(regs.xl--, sourceBank));
     }
     if (--regs.c != 0xFFFF) {
         regs.pc -= 3;
@@ -920,7 +920,7 @@ static void mvp() {
 }
 
 static void wdm() {
-    (void)read6502(regs.pc++, regs.k); // read and discard "argument" byte
+    (void)tick_read6502(regs.pc++, regs.k); // read and discard "argument" byte
 }
 
 static void xba() {

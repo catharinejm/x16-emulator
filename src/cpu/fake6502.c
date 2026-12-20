@@ -168,13 +168,13 @@ static uint16_t getvalue(bool use16Bit) {
     if (addrtable[opcode] == acc) {
         return use16Bit ? regs.c : (uint16_t)regs.a;
     } else if (use16Bit) {
-        return ((uint16_t)read6502(ea, bank_byte(ea)) | ((uint16_t)read6502(ea+1, wrappedBankByte(ea)) << 8));
+        return ((uint16_t)tick_read6502(ea, bank_byte(ea)) | ((uint16_t)tick_read6502(ea+1, wrappedBankByte(ea)) << 8));
     }
-    return read6502(ea, bank_byte(ea));
+    return tick_read6502(ea, bank_byte(ea));
 }
 
 __attribute__((unused)) static uint16_t getvalue16() {
-    return((uint16_t)read6502(ea, bank_byte(ea)) | ((uint16_t)read6502(ea+1, wrappedBankByte(ea)) << 8));
+    return((uint16_t)tick_read6502(ea, bank_byte(ea)) | ((uint16_t)tick_read6502(ea+1, wrappedBankByte(ea)) << 8));
 }
 
 static void putvalue(uint16_t saveval, bool use16Bit);
@@ -200,14 +200,14 @@ static void putvalue(uint16_t saveval, bool use16Bit) {
     } else if (use16Bit) {
         if (is_RMW(opcode)) {
             // 16-bit RMW instructions write the HIGH byte first
-            write6502(ea + 1, wrappedBankByte(ea), saveval >> 8);
-            write6502(ea, bank_byte(ea), (saveval & 0x00FF));
+            tick_write6502(ea + 1, wrappedBankByte(ea), saveval >> 8);
+            tick_write6502(ea, bank_byte(ea), (saveval & 0x00FF));
         } else {
-            write6502(ea, bank_byte(ea), (saveval & 0x00FF));
-            write6502(ea + 1, wrappedBankByte(ea), saveval >> 8);
+            tick_write6502(ea, bank_byte(ea), (saveval & 0x00FF));
+            tick_write6502(ea + 1, wrappedBankByte(ea), saveval >> 8);
         }
     } else {
-        write6502(ea, bank_byte(ea), (saveval & 0x00FF));
+        tick_write6502(ea, bank_byte(ea), (saveval & 0x00FF));
     }
 }
 
@@ -238,7 +238,7 @@ void (*loopexternal)();
 static void real_step6502() {
     uint8_t start_P = regs.status;
     regs.irq_bit_delay = false;
-    opcode = read6502(regs.pc++, regs.k);
+    opcode = tick_read6502(regs.pc++, regs.k);
 
     if (regs.e) {
         regs.status |= FLAG_INDEX_WIDTH | FLAG_MEMORY_WIDTH;
