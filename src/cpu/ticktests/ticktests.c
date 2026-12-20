@@ -41,16 +41,16 @@ extern ssize_t write(int fd, void const *buf, size_t count);
 
 static FILE *$OUTPUT;
 __attribute__((constructor)) static void init_output() {
-	$OUTPUT = stderr;
+    $OUTPUT = stderr;
 }
 
 static inline void restore_output(void *filep) {
-	$OUTPUT = *(FILE**)filep;
+    $OUTPUT = *(FILE**)filep;
 }
 
 #define bindoutput(FILEP) \
-	__attribute__((cleanup(restore_output))) FILE *__OUT = $OUTPUT; \
-	$OUTPUT = (FILEP);
+    __attribute__((cleanup(restore_output))) FILE *__OUT = $OUTPUT; \
+    $OUTPUT = (FILEP);
 
 
 #define log(MSG, ARGS...)                       \
@@ -60,13 +60,13 @@ static inline void restore_output(void *filep) {
 
 #define fail(MSG, ARGS...)                                  \
     do {                                                    \
-		$OUTPUT = stderr;									\
+        $OUTPUT = stderr;									\
         logln("%s:%d: " MSG, __FILE__, __LINE__, ##ARGS);   \
         exit(1);                                            \
     } while (0)
 
 #define failerrno(MSG, ARGS...) \
-	fail(MSG " - %s %m", ##ARGS, strerrorname_np(errno));
+    fail(MSG " - %s %m", ##ARGS, strerrorname_np(errno));
 
 #ifdef assert
 #undef assert
@@ -92,7 +92,7 @@ struct mem_access {
     uint32_t tick;
     uint32_t address;
     bool is_clobber;
-	uint8_t value;
+    uint8_t value;
 };
 
 
@@ -195,7 +195,7 @@ static void record_access(uint16_t address, enum ACCESS_TYPE acctype, uint8_t va
         .address = (uint32_t)address,
         .is_clobber = is_clobber,
         .pc = start_regs.pc,
-		.value = value,
+        .value = value,
     };
     current_test.cycles = (int)this_tick();
 }
@@ -203,7 +203,7 @@ static void record_access(uint16_t address, enum ACCESS_TYPE acctype, uint8_t va
 static uint8_t TESTPROG[0x10000];
 
 uint8_t real_read6502(uint16_t address, uint8_t bank, bool debugOn, int16_t x16Bank) {
-	uint8_t value = TESTPROG[address];
+    uint8_t value = TESTPROG[address];
     if (!debugOn) {
         clockticks6502++;
         record_access(address, ACC_READ, value);
@@ -369,25 +369,25 @@ static uint16_t lookup_sym(char const *sym) {
 }
 
 static void print_ticks0(struct mem_access *ticks, int cycles) {
-	for (int i = 0; i < cycles; i++) {
-		struct mem_access *acc = ticks+i;
-		if (acc->acctype == ACC_READ)
-			log("\t%d: READ  %04X", acc->tick, acc->address);
-		else if (acc->acctype == ACC_WRITE)
-			log("\t%d: WRITE %04X", acc->tick, acc->address);
-		else if (acc->acctype == ACC_RW)
-			log("\t%d: R/W   %04X", acc->tick, acc->address);
-		else if (acc->acctype == ACC_NONE)
-			log("\t%d: IO", acc->tick);
-		else
-			log("\tINVALID ACCTYPE %d", acc->acctype);
-		if (acc->is_clobber) log(" !! CLOBBER !!");
-		logln("");
-	}
+    for (int i = 0; i < cycles; i++) {
+        struct mem_access *acc = ticks+i;
+        if (acc->acctype == ACC_READ)
+            log("\t%d: READ  %04X", acc->tick, acc->address);
+        else if (acc->acctype == ACC_WRITE)
+            log("\t%d: WRITE %04X", acc->tick, acc->address);
+        else if (acc->acctype == ACC_RW)
+            log("\t%d: R/W   %04X", acc->tick, acc->address);
+        else if (acc->acctype == ACC_NONE)
+            log("\t%d: IO", acc->tick);
+        else
+            log("\tINVALID ACCTYPE %d", acc->acctype);
+        if (acc->is_clobber) log(" !! CLOBBER !!");
+        logln("");
+    }
 }
 
 static void print_ticks(struct instruction_test *test) {
-	print_ticks0(test->ticks, test->cycles);
+    print_ticks0(test->ticks, test->cycles);
 }
 
 __attribute__((unused))
@@ -410,7 +410,7 @@ static void print_instruction_test(struct instruction_test *test) {
 }
 
 __attribute__((noreturn)) static void print_mismatch_and_exit(struct instruction_test *prev) {
-	$OUTPUT = stderr;
+    $OUTPUT = stderr;
     logln("Mismatched ticks for the same opcode and conditions:\n"
           "\t%s OPCODE=%02hhX%s PENALTY=%hhu\n"
           "\tPREV PC=%04hX, THIS PC=%04hX",
@@ -471,9 +471,9 @@ static inline bool is_jsr(uint8_t opcode, bool is65c816) {
 }
 
 static inline bool is_indirect_jmp_or_jsr(uint8_t opcode, bool is65c816) {
-	if (opcode == 0x6C) return true;
-	if (is65c816 && (opcode == 0x7C || opcode == 0xDC || opcode == 0xFC)) return true;
-	return false;
+    if (opcode == 0x6C) return true;
+    if (is65c816 && (opcode == 0x7C || opcode == 0xDC || opcode == 0xFC)) return true;
+    return false;
 }
 
 static inline bool is_jump_or_branch(uint8_t opcode, bool is65c816) {
@@ -536,7 +536,6 @@ static inline bool is_any_absolute(uint8_t opcode, bool is65c816) {
     void *addrmode = get_addrmode(opcode, is65c816);
     bool res = addrmode == abso || addrmode == absx || addrmode == absy || addrmode == ainx || addrmode == ind || addrmode == aindl;
     // if (opcode == 0xDC) logln("is_any_absolute(0xDC, is65c816=%d) == %d", is65c816, res)
-							;
     return res;
 }
 
@@ -547,7 +546,7 @@ static inline bool is_any_absolute_long(uint8_t opcode, bool is65c816) {
 
 static inline bool is_any_dp_indir(uint8_t opcode, bool is65c816) {
     void *addrmode = get_addrmode(opcode, is65c816);
-	return addrmode == indx || addrmode == indy || addrmode == ind0 || addrmode == indl0 || addrmode == indly || addrmode == ind0p;
+    return addrmode == indx || addrmode == indy || addrmode == ind0 || addrmode == indl0 || addrmode == indly || addrmode == ind0p;
 }
 
 static inline bool is_any_dp(uint8_t opcode, bool is65c816) {
@@ -684,7 +683,7 @@ static void validate_test_group(struct test_group *group) {
                 optest->valid = false;
             }
             else if (memcmp(&group->attrs, &optest->attrs, sizeof(group->attrs)) && opcode != 0xFB /* xce */) {
-				$OUTPUT = stderr;
+                $OUTPUT = stderr;
                 logln("instruction test's attributes do not match its group's");
                 log("group attrs:\n\t");
                 print_attrs(&group->attrs);
@@ -698,14 +697,14 @@ static void validate_test_group(struct test_group *group) {
             else {
                 for (int i = 0; i < optest->cycles; i++) {
                     if (optest->ticks[i].is_clobber) {
-						$OUTPUT = stderr;
+                        $OUTPUT = stderr;
                         logln("ERROR: Clobbered mem access in test!");
                         print_instruction_test(optest);
                         exit(1);
                     }
                     if (optest->ticks[i].acctype == ACC_NONE && optest->ticks[i].tick == 0) optest->ticks[i].tick = i+1;
                     else if ((int)optest->ticks[i].tick != i + 1) {
-						$OUTPUT = stderr;
+                        $OUTPUT = stderr;
                         logln("ERROR: incorrectly assigned tick");
                         print_instruction_test(optest);
                         exit(1);
@@ -863,11 +862,11 @@ static inline void free_grouped_results_node(struct grouped_results *g) {
 }
 
 static void free_grouped_results_list(struct grouped_results *g) {
-	while (g) {
-		struct grouped_results *gnext = g->next;
-		free_grouped_results_node(g);
-		g = gnext;
-	}
+    while (g) {
+        struct grouped_results *gnext = g->next;
+        free_grouped_results_node(g);
+        g = gnext;
+    }
 }
 
 static void merge_result_ticks(struct mem_access *lhs, struct mem_access *rhs, int cycles) {
@@ -957,49 +956,49 @@ static void print_grouped_results(struct grouped_results *results, char const *f
               (results->all_penalties & PF_BCD) != 0);
         uint8_t opcode = results->opcodes[0];
         uint32_t data_addr = 0;
-		int data_addr_bytes = 0;
+        int data_addr_bytes = 0;
         for (int i = 0; i < results->cycles; i++) {
             struct mem_access *acc = &results->ticks[i];
             if (acc->address - acc->pc < 5) {
-				if (acc->address > acc->pc && is_indirect_jmp_or_jsr(opcode, is65c816) && data_addr_bytes < 2) {
-					data_addr |= (uint32_t)acc->value << (8 * data_addr_bytes++);
-				}
-			}
+                if (acc->address > acc->pc && is_indirect_jmp_or_jsr(opcode, is65c816) && data_addr_bytes < 2) {
+                    data_addr |= (uint32_t)acc->value << (8 * data_addr_bytes++);
+                }
+            }
             else if (acc->acctype == ACC_READ && is_any_dp_indir(opcode, is65c816) && acc->address < 0x100) {
-				data_addr |= (uint32_t)acc->value << (8 * data_addr_bytes++);
-			} else if (acc->acctype == ACC_READ && is_sridy(opcode, is65c816) && acc->address - 0x100 < 0x100) {
-				data_addr |= (uint32_t)acc->value << (8 * data_addr_bytes++);
-			}
-			else if (acc->acctype != ACC_NONE && data_addr_bytes == 0) {
-				data_addr = acc->address;
-				break;
+                data_addr |= (uint32_t)acc->value << (8 * data_addr_bytes++);
+            } else if (acc->acctype == ACC_READ && is_sridy(opcode, is65c816) && acc->address - 0x100 < 0x100) {
+                data_addr |= (uint32_t)acc->value << (8 * data_addr_bytes++);
+            }
+            else if (acc->acctype != ACC_NONE && data_addr_bytes == 0) {
+                data_addr = acc->address;
+                break;
             }
         }
 
-		int dpind_start = -1;
+        int dpind_start = -1;
         for (int i = 0; i < results->cycles; i++) {
             struct mem_access *acc = &results->ticks[i];
             log("\t%u: ", acc->tick);
             char const *data = NULL;
-			if (is_jmp(opcode, is65c816) || is_jsr(opcode, is65c816)) {
-				if (acc->address == data_addr) data = "NEW PCL";
-				else if (acc->address == data_addr+1) data = "NEW PCH";
-				else if (acc->address == data_addr+2) data = "NEW PBR";
-			}
-			else if (acc->acctype == ACC_READ && ((is_any_dp_indir(opcode, is65c816) && acc->address < 0x100) || ((is_sridy(opcode, is65c816) && acc->address - 0x100 < 0x100)))) {
-				if (dpind_start < 0) dpind_start = acc->address;
-				if ((int)acc->address - dpind_start == 0) data = "AAL";
-				if ((int)acc->address - dpind_start == 1) data = "AAH";
-				if ((int)acc->address - dpind_start == 2) data = "AAB";
-			}
-			else {
-				uint32_t addrdiff = acc->address - data_addr;
-				if ((int32_t)addrdiff < 0) addrdiff = -(int32_t)addrdiff;
-				addrdiff &= ~4u;
-				if (addrdiff == 0) data = "DATA L";
-				else if (addrdiff == 1) data = "DATA H";
-				else if (addrdiff == 2) data = "DATA B";
-			}
+            if (is_jmp(opcode, is65c816) || is_jsr(opcode, is65c816)) {
+                if (acc->address == data_addr) data = "NEW PCL";
+                else if (acc->address == data_addr+1) data = "NEW PCH";
+                else if (acc->address == data_addr+2) data = "NEW PBR";
+            }
+            else if (acc->acctype == ACC_READ && ((is_any_dp_indir(opcode, is65c816) && acc->address < 0x100) || ((is_sridy(opcode, is65c816) && acc->address - 0x100 < 0x100)))) {
+                if (dpind_start < 0) dpind_start = acc->address;
+                if ((int)acc->address - dpind_start == 0) data = "AAL";
+                if ((int)acc->address - dpind_start == 1) data = "AAH";
+                if ((int)acc->address - dpind_start == 2) data = "AAB";
+            }
+            else {
+                uint32_t addrdiff = acc->address - data_addr;
+                if ((int32_t)addrdiff < 0) addrdiff = -(int32_t)addrdiff;
+                addrdiff &= ~4u;
+                if (addrdiff == 0) data = "DATA L";
+                else if (addrdiff == 1) data = "DATA H";
+                else if (addrdiff == 2) data = "DATA B";
+            }
 
             if (acc->acctype == ACC_NONE) logln("IO");
             else if (acc->acctype == ACC_READ) {
@@ -1015,8 +1014,8 @@ static void print_grouped_results(struct grouped_results *results, char const *f
                         logln("READ  DO  (PC+%d)", addroff);
                     else if (is_block_move(opcode, is65c816))
                         logln("READ  %cDB (PC+%d)", addroff == 1 ? 'D' : 'S', addroff);
-					else if (is_any_rel(opcode, is65c816))
-						logln("READ  OFFSET %c (PC+%d)", addroff == 1 ? 'L' : 'H', addroff);
+                    else if (is_any_rel(opcode, is65c816))
+                        logln("READ  OFFSET %c (PC+%d)", addroff == 1 ? 'L' : 'H', addroff);
                     else
                         logln("READ  PC+%d (%04hX)", addroff, acc->address);
                 }
@@ -1142,93 +1141,93 @@ struct test_init_values all_c816_tests[] = {
 };
 
 static void cleanup_results(struct grouped_results **gp) {
-	free_grouped_results_list(*gp);
+    free_grouped_results_list(*gp);
 }
 
 static void run_c816_test(struct test_init_values init) {
-	// oopsies batch is huge (~3.7M)... just make it static, it's single use anyway
+    // oopsies batch is huge (~3.7M)... just make it static, it's single use anyway
     static struct c816_batch batch;
     init_c816_batch(&batch, init.funcname, init.all_penalties, init.opcode_filter);
     run_c816_batch(&batch);
     validate_c816_batch(&batch);
 
-	{
-		__attribute__((cleanup(cleanup_results)))
-			struct grouped_results *emu_results = collect_results(&batch.emulation);
+    {
+        __attribute__((cleanup(cleanup_results)))
+            struct grouped_results *emu_results = collect_results(&batch.emulation);
 
-		bindoutput(c816_emulation_log);
-		print_grouped_results(emu_results, init.funcname, &batch.emulation.attrs, true);
-	}
+        bindoutput(c816_emulation_log);
+        print_grouped_results(emu_results, init.funcname, &batch.emulation.attrs, true);
+    }
     for (uint8_t mx = 0; mx < 4; mx++) {
-		__attribute__((cleanup(cleanup_results)))
-			struct grouped_results *results = collect_results(&batch.native[mx]);
-		bindoutput(c816_native_logs[mx]);
+        __attribute__((cleanup(cleanup_results)))
+            struct grouped_results *results = collect_results(&batch.native[mx]);
+        bindoutput(c816_native_logs[mx]);
         print_grouped_results(results, init.funcname, &batch.native[mx].attrs, true);
     }
 }
 
 static void create_dir_for_file(char const *path) {
-	char copy[256] = {};
-	strncpy(copy, path, sizeof(copy));
-	if (copy[sizeof(copy)-1] != '\0') 
-		fail("path too long! %.*s...", (int)sizeof(copy), copy);
-	char *dirpart = "";
-	size_t missing_parts = 0;
-	while (strcmp(dirpart, ".") && strcmp(dirpart, "/")) {
-		dirpart = dirname(copy);
-		struct stat st;
-		if (stat(dirpart, &st) == 0) break;
-		if (errno != ENOENT)
-			failerrno("invalid directory: %s", dirpart);
-		missing_parts++;
-	}
-	int dir = open(dirpart, O_RDONLY | O_DIRECTORY);
-	if (dir < 0)
-		failerrno("path is not writable or not a directory: %s", dirpart);
+    char copy[256] = {};
+    strncpy(copy, path, sizeof(copy));
+    if (copy[sizeof(copy)-1] != '\0')
+        fail("path too long! %.*s...", (int)sizeof(copy), copy);
+    char *dirpart = "";
+    size_t missing_parts = 0;
+    while (strcmp(dirpart, ".") && strcmp(dirpart, "/")) {
+        dirpart = dirname(copy);
+        struct stat st;
+        if (stat(dirpart, &st) == 0) break;
+        if (errno != ENOENT)
+            failerrno("invalid directory: %s", dirpart);
+        missing_parts++;
+    }
+    int dir = open(dirpart, O_RDONLY | O_DIRECTORY);
+    if (dir < 0)
+        failerrno("path is not writable or not a directory: %s", dirpart);
 
-	dirpart = (dirpart == copy) ? strnul(dirpart) + 1 : copy;
-	while (missing_parts-- > 0) {
-		struct stat st;
-		fstat(dir, &st);
-		if (mkdirat(dir, dirpart, st.st_mode & 0777) < 0)
-			failerrno("error creating dir %s", dirpart);
-		int subdir = openat(dir, dirpart, O_RDONLY | O_DIRECTORY);
-		if (subdir < 0) failerrno("error creating dir %s", dirpart);
-		close(dir);
-		dir = subdir;
-		dirpart = strnul(dirpart) + 1;
-	}
+    dirpart = (dirpart == copy) ? strnul(dirpart) + 1 : copy;
+    while (missing_parts-- > 0) {
+        struct stat st;
+        fstat(dir, &st);
+        if (mkdirat(dir, dirpart, st.st_mode & 0777) < 0)
+            failerrno("error creating dir %s", dirpart);
+        int subdir = openat(dir, dirpart, O_RDONLY | O_DIRECTORY);
+        if (subdir < 0) failerrno("error creating dir %s", dirpart);
+        close(dir);
+        dir = subdir;
+        dirpart = strnul(dirpart) + 1;
+    }
 
-	close(dir);
-	// now we can open the full path
+    close(dir);
+    // now we can open the full path
 }
 
 static FILE *open_log_file(char const *path) {
-	create_dir_for_file(path);
-	FILE *f = fopen(path, "w");
-	if (!f)
-		failerrno("error opening file %s", path);
-	return f;
+    create_dir_for_file(path);
+    FILE *f = fopen(path, "w");
+    if (!f)
+        failerrno("error opening file %s", path);
+    return f;
 }
 
 
 int main() {
-	char const *c816_emulation_log_path = "./output/65c816_emulation.log";
-	char c816_native_log_paths[4][256] = {};
-	for (uint8_t mx = 0; mx < 4; mx++) {
-		char *path = c816_native_log_paths[mx];
-		sprintf(path, "./output/65c816_native_m%d_x%d.log", mx >> 1, mx & 1);
-	}
-	c816_emulation_log = open_log_file(c816_emulation_log_path);
-	if (!c816_emulation_log) failerrno("failed to open %s", c816_emulation_log_path);
-	for (uint8_t mx = 0; mx < 4; mx++) {
-		c816_native_logs[mx] = open_log_file(c816_native_log_paths[mx]);
-		if (!c816_native_logs[mx]) fail("failed to open %s", c816_native_log_paths[mx]);
-	}
+    char const *c816_emulation_log_path = "./output/65c816_emulation.log";
+    char c816_native_log_paths[4][256] = {};
+    for (uint8_t mx = 0; mx < 4; mx++) {
+        char *path = c816_native_log_paths[mx];
+        sprintf(path, "./output/65c816_native_m%d_x%d.log", mx >> 1, mx & 1);
+    }
+    c816_emulation_log = open_log_file(c816_emulation_log_path);
+    if (!c816_emulation_log) failerrno("failed to open %s", c816_emulation_log_path);
+    for (uint8_t mx = 0; mx < 4; mx++) {
+        c816_native_logs[mx] = open_log_file(c816_native_log_paths[mx]);
+        if (!c816_native_logs[mx]) fail("failed to open %s", c816_native_log_paths[mx]);
+    }
 
     for (size_t i = 0; i < countof(all_c816_tests); i++) {
-		// if (strcmp(all_c816_tests[i].funcname, "absolute_rmw")) continue;
-		// 	&& strcmp(all_c816_tests[i].funcname, "stack_rel_indy")) continue;
+        // if (strcmp(all_c816_tests[i].funcname, "absolute_rmw")) continue;
+        //  && strcmp(all_c816_tests[i].funcname, "stack_rel_indy")) continue;
         run_c816_test(all_c816_tests[i]);
     }
     return 0;
