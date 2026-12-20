@@ -884,36 +884,53 @@ static struct grouped_results *merge_groups(struct grouped_results **lhs, struct
         *rhs = NULL;
     }
 
-    struct grouped_results *results = *lhs;
+    struct grouped_results *results = NULL;
+    struct grouped_results **rtail = &results;
 
     struct grouped_results *l = *lhs;
-    while (l && *rhs) {
-        struct grouped_results *r = *rhs;
+    struct grouped_results *r = *rhs;
+    struct grouped_results *rprev = NULL;
+    while (l && r) {
         if (result_ticks_match(l->ticks, l->cycles, r->ticks, r->cycles)) {
             l->num_opcodes = merge_opcodes(&l->opcodes, l->num_opcodes, r->opcodes, r->num_opcodes);
             merge_result_ticks(l->ticks, r->ticks, l->cycles);
             l->all_penalties |= r->all_penalties;
-			struct grouped_results *rnext = r->next;
+
+            struct grouped_results *lnext = l->next;
+
+            *rtail = l;
+            l->next = NULL;
+            rtail = &l->next;
+
+            l = lnext;
+
+            struct grouped_results *rnext = r->next;
             free_grouped_results_node(r);
-            l = l->next;
+
+            if (rprev) rprev->next = rnext;
+            else *rhs = rnext;
+
             r = rnext;
         }
-        else if (l->next) {
-            l = l->next;
-            merge_groups(&l, &r);
+        else if (r->next) {
+            rprev = r;
+            r = r->next;
         }
         else {
-            struct grouped_results *lnext = (*lhs)->next;
-            struct grouped_results *rnext = r->next;
-            // put right after the head of the list
-            (*lhs)->next = r;
-            r->next = lnext;
-            r = rnext;
-            *lhs = lnext; // advance *lhs past the insertion
-            l = NULL;
+            struct grouped_results *lnext = l->next;
+            *rtail = l;
+            l->next = NULL;
+            rtail = &l->next;
+
+            l = lnext;
+
+            r = *rhs;
+            rprev = NULL;
         }
-        *rhs = r;
     }
+    if (l) *rtail = l;
+    else *rtail = r;
+
     return results;
 }
 

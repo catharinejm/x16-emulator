@@ -47,4 +47,4 @@ debug: $(EXE) build-asm
 
 .PHONY: valgrind
 valgrind: $(EXE) build-asm
-	valgrind --leak-check=full --track-origins=yes $<
+	valgrind --leak-check=full --track-origins=yes $(VGARGS) $<
