@@ -269,13 +269,22 @@ struct filedata load_file(char const *path) {
 }
 
 static struct prg ticktests_c816;
+static struct prg ticktests_c02;
 static struct filedata symfile;
 
 static uint16_t lookup_sym(char const *sym);
 
 #define ENDTEST_PC 0xFF00
 
-static void init_mem(uint16_t test_target) {
+static void load_prg(struct prg *prg, char const *prgpath) {
+    prg->file = load_file(prgpath);
+    if (prg->file.size < 2) fail("prg is too small");
+    prg->load_addr = *(uint16_t*)prg->file.data;
+    prg->prog_len = prg->file.size-2;
+    prg->prog_start = prg->file.data+2;
+}
+
+static void init_mem(uint16_t test_target, bool is65c816) {
     memset(TESTPROG, 0, sizeof(TESTPROG));
 
     // init address 0xFF10 to just 'rti' (0x40) and point all the interrupt vectors at it (except reset)
@@ -296,28 +305,28 @@ static void init_mem(uint16_t test_target) {
     *(uint16_t*)(TESTPROG+0xFFE4) = 0xFF10;   // COP
 
     // TODO pass path
-    char const *prgpath = "./asm/build/ticktests.prg";
-    if (ticktests_c816.prog_start == 0) {
-        ticktests_c816.file = load_file(prgpath);
-        if (ticktests_c816.file.size < 2) fail("prg is too small");
-        ticktests_c816.load_addr = *(uint16_t*)ticktests_c816.file.data;
-        ticktests_c816.prog_len = ticktests_c816.file.size-2;
-        ticktests_c816.prog_start = ticktests_c816.file.data+2;
-    }
-
-    if (ticktests_c816.prog_len > sizeof(TESTPROG) - ticktests_c816.load_addr)
+    char const *prgpath_c816 = "./asm/build/ticktests.prg";
+    char const *prgpath_c02 = "./asm/build/ticktests_c02.prg";
+    if (ticktests_c816.prog_start == 0) load_prg(&ticktests_c816, prgpath_c816);
+    if (ticktests_c02.prog_start == 0) load_prg(&ticktests_c02, prgpath_c02);
+    struct prg *ticktests_prg = is65c816 ? &ticktests_c816 : &ticktests_c02;
+    if (ticktests_prg->prog_len > sizeof(TESTPROG) - ticktests_prg->load_addr)
         fail("Program is too big?");
-    memcpy(TESTPROG+ticktests_c816.load_addr, ticktests_c816.prog_start, ticktests_c816.prog_len);
+
+    memcpy(TESTPROG+ticktests_prg->load_addr, ticktests_prg->prog_start, ticktests_prg->prog_len);
 
     uint16_t pABS = lookup_sym("ABS");
     uint16_t pZPPTR = lookup_sym("ZPPTR");
-    uint16_t pPEI_TARGET = lookup_sym("PEI_TARGET");
-    uint16_t ppei_target = lookup_sym("pei_target");
 
     *(uint16_t*)(TESTPROG+pZPPTR) = pABS;
     *(uint16_t*)(TESTPROG+pZPPTR+4) = pABS;
-    *(uint16_t*)(TESTPROG+pPEI_TARGET) = ppei_target;
-    *(uint16_t*)(TESTPROG+pPEI_TARGET+4) = ppei_target;
+
+    if (is65c816) {
+        uint16_t pPEI_TARGET = lookup_sym("PEI_TARGET");
+        uint16_t ppei_target = lookup_sym("pei_target");
+        *(uint16_t*)(TESTPROG+pPEI_TARGET) = ppei_target;
+        *(uint16_t*)(TESTPROG+pPEI_TARGET+4) = ppei_target;
+    }
 
     // init with ENDTEST_PC on stack for final rts
     *(uint16_t*)(TESTPROG+0x1fe) = (ENDTEST_PC-1);
@@ -573,7 +582,7 @@ static inline bool is_any_stack_rel(uint8_t opcode, bool is65c816) {
 
 static void run_batch(struct addrmode_test *batch) {
     uint16_t testproc = lookup_sym(batch->funcname);
-    init_mem(testproc);
+    init_mem(testproc, batch->is65c816);
     reset6502(batch->is65c816);
     regs.sp = 0x1fd; // pushed 2 down, ENDTEST_PC is at the top of the stack after init_mem
     if (batch->penalties & PF_INDEXPAGE) {
@@ -1154,6 +1163,36 @@ struct test_init_values all_c816_tests[] = {
     { "relative_cross_page", PF_NONE, is_any_rel },
 };
 
+static struct test_init_values all_c02_tests[] = {
+    { "absolute", PF_NONE | PF_BCD, abso_no_jmp },
+    { "absolute_jmp", PF_NONE, is_any_absolute},
+    { "absolute_jsr", PF_NONE, is_any_absolute },
+    { "absolute_rmw", PF_NONE, is_any_absolute },
+    { "absolute_indx_jmp", PF_NONE, is_any_absolute },
+    { "absolute_ind_jmp", PF_NONE, is_any_absolute },
+    { "absolute_x", PF_BCD | PF_INDEXPAGE, is_any_absolute },
+    { "absolute_x_rmw", PF_INDEXPAGE, is_any_absolute },
+    { "absolute_y", PF_BCD | PF_INDEXPAGE, is_any_absolute },
+    { "accum", PF_NONE, is_accum },
+    { "direct", PF_INDEXPAGE | PF_BCD, is_any_dp },
+    { "direct_rmw", PF_NONE, is_any_dp },
+    { "direct_indx", PF_BCD, is_any_dp },
+    { "direct_ind", PF_BCD, is_any_dp },
+    { "direct_indy", PF_INDEXPAGE | PF_BCD, is_any_dp },
+    { "direct_x", PF_BCD, is_any_dp },
+    { "direct_x_rmw", PF_NONE, is_any_dp },
+    { "direct_y", PF_BCD, is_any_dp },
+    { "immed", PF_BCD, is_immediate },
+    { "implied", PF_NONE, is_implied },
+    { "stack_push_pull", PF_NONE, is_push_pull },
+    { "stack_rti", PF_NONE, is_implied },
+    { "stack_rts", PF_NONE, NULL },
+    { "relative_nottaken", PF_NONE, is_any_rel },
+    { "relative_taken", PF_NONE, is_any_rel },
+    { "relative_cross_page", PF_NONE, is_any_rel },
+};
+
+
 static void cleanup_results(struct grouped_results **gp) {
     free_grouped_results_list(*gp);
 }
@@ -1178,6 +1217,29 @@ static void run_c816_test(struct test_init_values init) {
         bindoutput(c816_native_logs[mx]);
         print_grouped_results(results, init.funcname, &batch.native[mx].attrs, true);
     }
+}
+
+static void run_c02_test(struct test_init_values init) {
+    struct test_group c02_tests = (struct test_group){
+        .funcname = init.funcname,
+        .is65c816 = false,
+        .e = true, // e/m/x are meaningless, but leave them set b/c
+                   // they're conceptually true
+        .m = 1,
+        .x = 1,
+        .all_penalties = init.all_penalties,
+        .opcode_filter = init.opcode_filter,
+    };
+
+
+    run_test_group(&c02_tests);
+    validate_test_group(&c02_tests);
+
+    __attribute__((cleanup(cleanup_results)))
+        struct grouped_results *results = collect_results(&c02_tests);
+
+    bindoutput(c02_log);
+    print_grouped_results(results, init.funcname, &c02_tests.attrs, false);
 }
 
 static void create_dir_for_file(char const *path) {
@@ -1232,6 +1294,8 @@ int main() {
         char *path = c816_native_log_paths[mx];
         sprintf(path, "./output/65c816_native_m%d_x%d.log", mx >> 1, mx & 1);
     }
+    char const *c02_log_path = "./output/65c02.log";
+
     c816_emulation_log = open_log_file(c816_emulation_log_path);
     if (!c816_emulation_log) failerrno("failed to open %s", c816_emulation_log_path);
     for (uint8_t mx = 0; mx < 4; mx++) {
@@ -1239,10 +1303,17 @@ int main() {
         if (!c816_native_logs[mx]) fail("failed to open %s", c816_native_log_paths[mx]);
     }
 
+    c02_log = open_log_file(c02_log_path);
+
     for (size_t i = 0; i < countof(all_c816_tests); i++) {
         // if (strcmp(all_c816_tests[i].funcname, "absolute_rmw")) continue;
         //  && strcmp(all_c816_tests[i].funcname, "stack_rel_indy")) continue;
         run_c816_test(all_c816_tests[i]);
     }
+
+    for (size_t i = 0; i < countof(all_c02_tests); i++) {
+        run_c02_test(all_c02_tests[i]);
+    }
+
     return 0;
 }
