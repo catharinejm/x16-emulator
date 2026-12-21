@@ -582,6 +582,10 @@ static inline bool is_any_stack_rel(uint8_t opcode, bool is65c816) {
     return addrmode == sr || addrmode == sridy;
 }
 
+static inline bool is_rockwell(uint8_t opcode, bool is65c816) {
+    return !is65c816 && ((opcode & 0x07) == 0x07);
+}
+
 static void run_batch(struct addrmode_test *batch) {
     uint16_t testproc = lookup_sym(batch->funcname, batch->is65c816);
     init_mem(testproc, batch->is65c816);
@@ -795,7 +799,11 @@ static int compare_byte(void const *lp, void const *rp) {
 static int compare_opcode(void const *lp, void const *rp, void *mnemonicsp) {
     uint8_t l = *(uint8_t*)lp, r = *(uint8_t*)rp;
     char const **mnemonics = mnemonicsp;
-    return strncmp(mnemonics[l], mnemonics[r], 3);
+    // Ok this is a hack :/
+    size_t cmplen = 3;
+    if (mnemonics == mnemonics_c02 && (is_rockwell(l, true) || is_rockwell(r, true)))
+        cmplen++;
+    return strncmp(mnemonics[l], mnemonics[r], cmplen);
 }
 
 static struct grouped_results *merge_groups(struct grouped_results *lhs, struct grouped_results *rhs);
@@ -964,14 +972,15 @@ static void print_grouped_results(struct grouped_results *results, char const *f
     if (!results) {
         logln("No results for %s", funcname);
     }
+    char const **mnemonics = is65c816 ? mnemonics_c816 : mnemonics_c02;
     while (results) {
         log("%s (", funcname);
         uint8_t alphabetical_opcodes[256] = {};
         memcpy(alphabetical_opcodes, results->opcodes, results->num_opcodes);
-        qsort_r(alphabetical_opcodes, results->num_opcodes, 1, compare_opcode, mnemonics_c816);
+        qsort_r(alphabetical_opcodes, results->num_opcodes, 1, compare_opcode, mnemonics);
         for (size_t i = 0; i < results->num_opcodes; i++) {
             uint8_t opcode = alphabetical_opcodes[i];
-            log("%.3s", mnemonics_c816[opcode]);
+            log("%.*s", is_rockwell(opcode, is65c816) ? 4 : 3, mnemonics[opcode]);
             if (i+1 < results->num_opcodes) log(", ");
         }
         logln(")");
@@ -1192,6 +1201,10 @@ static struct test_init_values all_c02_tests[] = {
     { "relative_nottaken", PF_NONE, is_any_rel },
     { "relative_taken", PF_NONE, is_any_rel },
     { "relative_cross_page", PF_NONE, is_any_rel },
+    { "rockwell_bit_manip", PF_NONE, is_rockwell },
+    { "rockwell_branch_nottaken", PF_NONE, is_rockwell },
+    { "rockwell_branch_taken", PF_NONE, is_rockwell },
+    { "rockwell_cross_page", PF_NONE, is_rockwell },
 };
 
 

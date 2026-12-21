@@ -118,6 +118,11 @@ top:
     jsr relative_taken
     jsr relative_cross_page
 
+    jsr rockwell_bit_manip
+    jsr rockwell_branch_nottaken
+    jsr rockwell_branch_taken
+    jsr rockwell_cross_page
+
     rts
 .endproc
 
@@ -541,3 +546,94 @@ bra_target:
 .endproc
 
 .popseg
+
+.code
+.proc rockwell_bit_manip
+    rmb0 ZP
+    rmb1 ZP
+    rmb2 ZP
+    rmb3 ZP
+    rmb4 ZP
+    rmb5 ZP
+    rmb6 ZP
+    rmb7 ZP
+
+    smb0 ZP
+    smb1 ZP
+    smb2 ZP
+    smb3 ZP
+    smb4 ZP
+    smb5 ZP
+    smb6 ZP
+    smb7 ZP
+    rts
+.endproc
+
+.code
+.proc rockwell_branch_nottaken
+    stz ZP
+    bbs0 ZP, :+
+:   bbs1 ZP, :+
+:   bbs2 ZP, :+
+:   bbs3 ZP, :+
+:   bbs4 ZP, :+
+:   bbs5 ZP, :+
+:   bbs6 ZP, :+
+:   bbs7 ZP, :+
+:
+    dec ZP
+    bbr0 ZP, :+
+:   bbr1 ZP, :+
+:   bbr2 ZP, :+
+:   bbr3 ZP, :+
+:   bbr4 ZP, :+
+:   bbr5 ZP, :+
+:   bbr6 ZP, :+
+:   bbr7 ZP, :+
+:
+
+    rts
+.endproc
+
+.code
+.proc rockwell_branch_taken
+    stz ZP
+    bbr0 ZP, :+
+:   bbr1 ZP, :+
+:   bbr2 ZP, :+
+:   bbr3 ZP, :+
+:   bbr4 ZP, :+
+:   bbr5 ZP, :+
+:   bbr6 ZP, :+
+:   bbr7 ZP, :+
+:
+    dec ZP
+
+    bbs0 ZP, :+
+:   bbs1 ZP, :+
+:   bbs2 ZP, :+
+:   bbs3 ZP, :+
+:   bbs4 ZP, :+
+:   bbs5 ZP, :+
+:   bbs6 ZP, :+
+:   bbs7 ZP, :+
+:
+    rts
+.endproc
+.assert >* = >rockwell_branch_taken, error, "rockwell_taken branches cross page"
+
+.code
+.proc rockwell_cross_page
+    stz ZP
+    bbr0 ZP, bbr_across_page
+bbr_src:
+bbs_across_page:
+    rts
+.res 100
+bbr_across_page:
+    dec ZP
+    bbs0 ZP, bbs_across_page
+bbs_src:
+.assert .hibyte(bbs_src) <> .hibyte(bbs_across_page), error, "bbs does not cross page"
+.assert .hibyte(bbr_src) <> .hibyte(bbr_across_page), error, "bbr does not cross page"
+.endproc
