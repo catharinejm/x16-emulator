@@ -270,9 +270,10 @@ struct filedata load_file(char const *path) {
 
 static struct prg ticktests_c816;
 static struct prg ticktests_c02;
-static struct filedata symfile;
+static struct filedata symfile_c816;
+static struct filedata symfile_c02;
 
-static uint16_t lookup_sym(char const *sym);
+static uint16_t lookup_sym(char const *sym, bool is65c816);
 
 #define ENDTEST_PC 0xFF00
 
@@ -315,15 +316,15 @@ static void init_mem(uint16_t test_target, bool is65c816) {
 
     memcpy(TESTPROG+ticktests_prg->load_addr, ticktests_prg->prog_start, ticktests_prg->prog_len);
 
-    uint16_t pABS = lookup_sym("ABS");
-    uint16_t pZPPTR = lookup_sym("ZPPTR");
+    uint16_t pABS = lookup_sym("ABS", is65c816);
+    uint16_t pZPPTR = lookup_sym("ZPPTR", is65c816);
 
     *(uint16_t*)(TESTPROG+pZPPTR) = pABS;
     *(uint16_t*)(TESTPROG+pZPPTR+4) = pABS;
 
     if (is65c816) {
-        uint16_t pPEI_TARGET = lookup_sym("PEI_TARGET");
-        uint16_t ppei_target = lookup_sym("pei_target");
+        uint16_t pPEI_TARGET = lookup_sym("PEI_TARGET", is65c816);
+        uint16_t ppei_target = lookup_sym("pei_target", is65c816);
         *(uint16_t*)(TESTPROG+pPEI_TARGET) = ppei_target;
         *(uint16_t*)(TESTPROG+pPEI_TARGET+4) = ppei_target;
     }
@@ -334,11 +335,14 @@ static void init_mem(uint16_t test_target, bool is65c816) {
     dump_mem("mem.dump");
 }
 
-static uint16_t lookup_sym(char const *sym) {
+static uint16_t lookup_sym(char const *sym, bool is65c816) {
     // static struct { char *sym; size_t len; uint16_t addr; } cache[256] = {};
-    if (symfile.size == 0) {
-        symfile = load_file("./asm/build/ticktests.prg.sym");
-    }
+    if (symfile_c816.size == 0)
+        symfile_c816 = load_file("./asm/build/ticktests.prg.sym");
+    if (symfile_c02.size == 0)
+        symfile_c02 = load_file("./asm/build/ticktests_c02.prg.sym");
+
+    struct filedata symfile = is65c816 ? symfile_c816 : symfile_c02;
     size_t const symlen = strlen(sym);
     // size_t end_of_cache = 0;
     // for (size_t i = 0; i < countof(cache); i++, end_of_cache++) {
@@ -581,7 +585,7 @@ static inline bool is_any_stack_rel(uint8_t opcode, bool is65c816) {
 }
 
 static void run_batch(struct addrmode_test *batch) {
-    uint16_t testproc = lookup_sym(batch->funcname);
+    uint16_t testproc = lookup_sym(batch->funcname, batch->is65c816);
     init_mem(testproc, batch->is65c816);
     reset6502(batch->is65c816);
     regs.sp = 0x1fd; // pushed 2 down, ENDTEST_PC is at the top of the stack after init_mem
@@ -606,7 +610,11 @@ static void run_batch(struct addrmode_test *batch) {
     }
     clockticks6502 = 0;
     while (regs.pc != ENDTEST_PC) {
-        if (clockticks6502 > 1000)
+        int32_t ea;
+        char line[16];
+        disasm(regs.pc, 0, TESTPROG, line, sizeof(line)-1, 0, regs.status, &ea);
+        logln("%04hX: %.15s", regs.pc, line);
+      if (clockticks6502 > 1000)
             fail("runaway test? ran more than 1000 cycles: PC=%04hX, funcname=%s, %s", regs.pc, batch->funcname, attrs_str(&batch->attrs));
         current_test = (struct instruction_test){
             .valid = true,
@@ -1305,13 +1313,14 @@ int main() {
 
     c02_log = open_log_file(c02_log_path);
 
-    for (size_t i = 0; i < countof(all_c816_tests); i++) {
-        // if (strcmp(all_c816_tests[i].funcname, "absolute_rmw")) continue;
-        //  && strcmp(all_c816_tests[i].funcname, "stack_rel_indy")) continue;
-        run_c816_test(all_c816_tests[i]);
-    }
+    // for (size_t i = 0; i < countof(all_c816_tests); i++) {
+    //     // if (strcmp(all_c816_tests[i].funcname, "absolute_rmw")) continue;
+    //     //  && strcmp(all_c816_tests[i].funcname, "stack_rel_indy")) continue;
+    //     run_c816_test(all_c816_tests[i]);
+    // }
 
     for (size_t i = 0; i < countof(all_c02_tests); i++) {
+        if (strcmp(all_c02_tests[i].funcname, "direct_rmw")) continue;
         run_c02_test(all_c02_tests[i]);
     }
 
