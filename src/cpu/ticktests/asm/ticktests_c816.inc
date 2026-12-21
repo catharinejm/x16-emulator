@@ -430,6 +430,7 @@ done:
     bit ZP,X
     cmp ZP,X
     eor ZP,X
+    lda ZP,X
     ldy ZP,X
     ora ZP,X
     sbc ZP,X
@@ -517,8 +518,12 @@ done:
     tyx
 
     xba
+
+    clc
     xce
     xce
+
+    wdm #$42
 
     rts
 .endproc

@@ -324,6 +324,7 @@ target:
     bit ZP,X
     cmp ZP,X
     eor ZP,X
+    lda ZP,X
     ldy ZP,X
     ora ZP,X
     sbc ZP,X
