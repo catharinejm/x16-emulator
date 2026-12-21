@@ -1222,7 +1222,9 @@ static void run_c816_test(struct test_init_values init) {
 }
 
 static void run_c02_test(struct test_init_values init) {
-    struct test_group c02_tests = (struct test_group){
+    // about 700KB, make it static
+    static struct test_group c02_tests;
+    c02_tests = (struct test_group){
         .funcname = init.funcname,
         .is65c816 = false,
         .e = true, // e/m/x are meaningless, but leave them set b/c
@@ -1232,7 +1234,6 @@ static void run_c02_test(struct test_init_values init) {
         .all_penalties = init.all_penalties,
         .opcode_filter = init.opcode_filter,
     };
-
 
     run_test_group(&c02_tests);
     validate_test_group(&c02_tests);
