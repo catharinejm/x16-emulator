@@ -148,7 +148,8 @@ uint8_t pull8() {
 }
 
 void reset6502(bool c816) {
-    regs.pc = (uint16_t)tick_read6502(0xFFFC, 0) | ((uint16_t)tick_read6502(0xFFFD, 0) << 8);
+    regs.pc = (uint16_t)tick_read6502(0xFFFC, 0);
+	regs.pc |= ((uint16_t)tick_read6502(0xFFFD, 0) << 8);
     regs.c = 0;
     regs.x = 0;
     regs.y = 0;
