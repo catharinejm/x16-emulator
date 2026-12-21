@@ -583,7 +583,11 @@ static inline bool is_any_stack_rel(uint8_t opcode, bool is65c816) {
 }
 
 static inline bool is_rockwell(uint8_t opcode, bool is65c816) {
-    return !is65c816 && ((opcode & 0x07) == 0x07);
+    return !is65c816 && ((opcode & 0x07) == 0x07); // true for x7 and xF opcodes
+}
+
+static inline bool is_rockwell_branch(uint8_t opcode, bool is65c816) {
+    return !is65c816 && ((opcode & 0x0F) == 0x0F);
 }
 
 static void run_batch(struct addrmode_test *batch) {
@@ -1050,6 +1054,12 @@ static void print_grouped_results(struct grouped_results *results, char const *f
                         logln("READ  %cDB (PC+%d)", addroff == 1 ? 'D' : 'S', addroff);
                     else if (is_any_rel(opcode, is65c816))
                         logln("READ  OFFSET %c (PC+%d)", addroff == 1 ? 'L' : 'H', addroff);
+                    else if (is_rockwell_branch(opcode, is65c816)) {
+                        if (addroff == 1)
+                            logln("READ  DO  (PC+%d)", addroff);
+                        else
+                            logln("READ  OFFSET L (PC+%d)", addroff);
+                    }
                     else
                         logln("READ  PC+%d (%04hX)", addroff, acc->address);
                 }
