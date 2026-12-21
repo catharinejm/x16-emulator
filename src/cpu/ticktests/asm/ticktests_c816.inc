@@ -1,3 +1,4 @@
+.setcpu "65816"
 .include "65816.inc"
 
 .import __CODE_START__, __ZP_START__, __ZP_SIZE__, __BSS_START__, __BSS_SIZE__
@@ -641,7 +642,7 @@ ret:
 :   beq :+ ;; branch if Z=1
 :   bcs :+ ;; branch if C=1
 :
-    sep #$C3 ;; set N, V, Z, C    
+    sep #$C3 ;; set N, V, Z, C
     bpl :+ ;; branch if N=0
 :   bvc :+ ;; branch if V=0
 :   bne :+ ;; branch if Z=0
@@ -650,13 +651,13 @@ ret:
 .endproc
 
 .proc relative_taken
-    sep #$C3 ;; set N, V, Z, C    
+    sep #$C3 ;; set N, V, Z, C
     bmi :+ ;; branch if N=1
 :   bvs :+ ;; branch if V=1
 :   beq :+ ;; branch if Z=1
 :   bcs :+ ;; branch if C=1
 :
-    rep #$C3 ;; clear N, V, Z, C    
+    rep #$C3 ;; clear N, V, Z, C
     bpl :+ ;; branch if N=0
 :   bvc :+ ;; branch if V=0
 :   bne :+ ;; branch if Z=0
