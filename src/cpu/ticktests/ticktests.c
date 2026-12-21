@@ -500,7 +500,7 @@ static void *get_addrmode(uint8_t opcode, bool is65c816) {
 
 static inline bool is_immediate(uint8_t opcode, bool is65c816) {
     void *addrmode = get_addrmode(opcode, is65c816);
-    return addrmode == immm || addrmode == immx || addrmode == imm8 || addrmode == imm16 || addrmode == imp8;
+    return addrmode == immm || addrmode == immx || addrmode == imm8 || addrmode == imm16;
 }
 
 static inline bool is_push(uint8_t opcode, bool is65c816) {
@@ -511,7 +511,7 @@ static inline bool is_push(uint8_t opcode, bool is65c816) {
 }
 
 static inline bool is_pull(uint8_t opcode, bool is65c816) {
-    if (opcode == 0x28 || opcode == 0x58 || opcode == 0x7A || opcode == 0xFA) return true;
+    if (opcode == 0x28 || opcode == 0x68 || opcode == 0x7A || opcode == 0xFA) return true;
     if (!is65c816) return false;
     if (opcode == 0x2B || opcode == 0xAB) return true;
     return false;
@@ -522,7 +522,8 @@ static inline bool is_push_pull(uint8_t opcode, bool is65c816) {
 }
 
 static inline bool is_implied(uint8_t opcode, bool is65c816) {
-    return get_addrmode(opcode, is65c816) == imp && !is_push_pull(opcode, is65c816) && opcode != 0x60 ;
+    void *addrmode = get_addrmode(opcode, is65c816);
+    return (addrmode == imp || addrmode == imp8) && !is_push_pull(opcode, is65c816) && opcode != 0x60 ;
 }
 
 static inline bool is_accum(uint8_t opcode, bool is65c816) {
@@ -588,6 +589,11 @@ static inline bool is_rockwell(uint8_t opcode, bool is65c816) {
 
 static inline bool is_rockwell_branch(uint8_t opcode, bool is65c816) {
     return !is65c816 && ((opcode & 0x0F) == 0x0F);
+}
+
+static inline bool is_undefined_nop(uint8_t opcode, bool is65c816) {
+    if (is65c816) return false;
+    return opcode != 0xEA && optable_c02[opcode] == nop;
 }
 
 static void run_batch(struct addrmode_test *batch) {
@@ -1222,6 +1228,19 @@ static void cleanup_results(struct grouped_results **gp) {
     free_grouped_results_list(*gp);
 }
 
+static bool c816_opcodes_tested[256];
+static bool c02_opcodes_tested[256];
+
+static void record_opcodes_tested(struct grouped_results *results, bool *opcodes_tested) {
+    while (results) {
+        for (size_t i = 0; i < results->num_opcodes; i++) {
+            uint8_t opcode = results->opcodes[i];
+            opcodes_tested[opcode] = true;
+        }
+        results = results->next;
+    }
+}
+
 static void run_c816_test(struct test_init_values init) {
     // oopsies batch is huge (~3.7M)... just make it static, it's single use anyway
     static struct c816_batch batch;
@@ -1233,12 +1252,15 @@ static void run_c816_test(struct test_init_values init) {
         __attribute__((cleanup(cleanup_results)))
             struct grouped_results *emu_results = collect_results(&batch.emulation);
 
+        record_opcodes_tested(emu_results, c816_opcodes_tested);
+
         bindoutput(c816_emulation_log);
         print_grouped_results(emu_results, init.funcname, &batch.emulation.attrs, true);
     }
     for (uint8_t mx = 0; mx < 4; mx++) {
         __attribute__((cleanup(cleanup_results)))
             struct grouped_results *results = collect_results(&batch.native[mx]);
+        record_opcodes_tested(results, c816_opcodes_tested);
         bindoutput(c816_native_logs[mx]);
         print_grouped_results(results, init.funcname, &batch.native[mx].attrs, true);
     }
@@ -1263,6 +1285,8 @@ static void run_c02_test(struct test_init_values init) {
 
     __attribute__((cleanup(cleanup_results)))
         struct grouped_results *results = collect_results(&c02_tests);
+
+    record_opcodes_tested(results, c02_opcodes_tested);
 
     bindoutput(c02_log);
     print_grouped_results(results, init.funcname, &c02_tests.attrs, false);
@@ -1312,8 +1336,61 @@ static FILE *open_log_file(char const *path) {
     return f;
 }
 
+void report_missed_opcodes(bool *opcodes_tested, bool is65c816) {
+    char const *cpu = is65c816 ? "65816" : "65C02";
+
+    int opcodes_missed = 0;
+    for (int i = 0; i < 256; i++) {
+        if (is_undefined_nop(i, is65c816) || i == 0xDB /* STP */) continue;
+        if (!opcodes_tested[i]) opcodes_missed++;
+    }
+
+    if (opcodes_missed == 0) {
+        logln("All %s opcodes tested! (excluding STP%s)",
+              cpu, is65c816 ? "" : " and undefined NOPs");
+    }
+    else {
+        logln("%d %s opcodes were not tested:", opcodes_missed, cpu);
+        for (int i = 0; i < 256; i++) {
+            if (is_undefined_nop(i, is65c816) || i == 0xDB /* STP */) continue;
+            if (!opcodes_tested[i]) {
+                char line[16];
+                int32_t ea;
+                TESTPROG[0] = (uint8_t)i;
+                TESTPROG[1] = 0x0F;
+                TESTPROG[2] = 0xF0;
+                TESTPROG[3] = 0xAA;
+                regs.is65c816 = is65c816;
+                regs.e = 1;
+                regs.status = 0x30;
+                disasm(0, 0, TESTPROG, line, sizeof(line)-1, 0, 0x30, &ea);
+                size_t len = strnlen(line, sizeof(line)-1);
+                while (len && line[len-1] == ' ') len--;
+                logln("\t%02X (%.*s)", i, (int)len, line);
+            }
+        }
+    }
+}
 
 int main() {
+    // for (int i = 0; i < 256; i++) {
+    //     if (optable_c816[i] != pla) continue;
+    //     char line[16];
+    //     int32_t ea;
+    //     TESTPROG[0] = (uint8_t)i;
+    //     TESTPROG[1] = 0x0F;
+    //     TESTPROG[2] = 0xF0;
+    //     TESTPROG[3] = 0xAA;
+    //     regs.is65c816 = true;
+    //     disasm(0, 0, TESTPROG, line, sizeof(line)-1, 0, 0x30, &ea);
+    //     size_t len = strnlen(line, sizeof(line)-1);
+    //     while (len && line[len-1] == ' ') len--;
+    //     logln("%02X - %-15.*s - is_push? %d, is_pull? %d, is_implied? %d", i, (int)len, line, is_push(i, true), is_pull(i, true), is_implied(i, true));
+    // }
+    // exit(0);
+
+    warn_rockwell = false;
+
     char const *c816_emulation_log_path = "./output/65c816_emulation.log";
     char c816_native_log_paths[4][256] = {};
     for (uint8_t mx = 0; mx < 4; mx++) {
@@ -1322,24 +1399,31 @@ int main() {
     }
     char const *c02_log_path = "./output/65c02.log";
 
-    c816_emulation_log = open_log_file(c816_emulation_log_path);
-    if (!c816_emulation_log) failerrno("failed to open %s", c816_emulation_log_path);
-    for (uint8_t mx = 0; mx < 4; mx++) {
-        c816_native_logs[mx] = open_log_file(c816_native_log_paths[mx]);
-        if (!c816_native_logs[mx]) fail("failed to open %s", c816_native_log_paths[mx]);
+    if (!getenv("C02ONLY") || *getenv("C02ONLY") != '1') {
+        c816_emulation_log = open_log_file(c816_emulation_log_path);
+        if (!c816_emulation_log) failerrno("failed to open %s", c816_emulation_log_path);
+        for (uint8_t mx = 0; mx < 4; mx++) {
+            c816_native_logs[mx] = open_log_file(c816_native_log_paths[mx]);
+            if (!c816_native_logs[mx]) fail("failed to open %s", c816_native_log_paths[mx]);
+        }
+        for (size_t i = 0; i < countof(all_c816_tests); i++) {
+            // if (strcmp(all_c816_tests[i].funcname, "stack_push_pull")) continue;
+            run_c816_test(all_c816_tests[i]);
+        }
+
+        report_missed_opcodes(c816_opcodes_tested, true);
     }
 
-    c02_log = open_log_file(c02_log_path);
+    if (!getenv("C816ONLY") || *getenv("C816ONLY") != '1') {
+        c02_log = open_log_file(c02_log_path);
+        if (!c02_log) fail("failed to open %s", c02_log_path);
 
-    for (size_t i = 0; i < countof(all_c816_tests); i++) {
-        // if (strcmp(all_c816_tests[i].funcname, "absolute_rmw")) continue;
-        //  && strcmp(all_c816_tests[i].funcname, "stack_rel_indy")) continue;
-        run_c816_test(all_c816_tests[i]);
-    }
+        for (size_t i = 0; i < countof(all_c02_tests); i++) {
+            // if (strcmp(all_c02_tests[i].funcname, "direct_rmw")) continue;
+            run_c02_test(all_c02_tests[i]);
+        }
 
-    for (size_t i = 0; i < countof(all_c02_tests); i++) {
-        // if (strcmp(all_c02_tests[i].funcname, "direct_rmw")) continue;
-        run_c02_test(all_c02_tests[i]);
+        report_missed_opcodes(c02_opcodes_tested, false);
     }
 
     return 0;
