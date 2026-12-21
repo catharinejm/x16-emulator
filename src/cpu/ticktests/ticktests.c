@@ -130,9 +130,7 @@ static inline char *attrs_str(struct common_test_attrs *attrs) {
 }
 
 static inline void print_attrs(struct common_test_attrs *attrs) {
-    if (attrs->is65c816) {
-        logln("funcname=%s, is65c816=%d, E=%d, M=%d, X=%d", attrs->funcname, attrs->is65c816, attrs->e, attrs->m, attrs->x);
-    }
+    logln("funcname=%s, is65c816=%d, E=%d, M=%d, X=%d", attrs->funcname, attrs->is65c816, attrs->e, attrs->m, attrs->x);
 }
 
 #define HAS_COMMON_TEST_ATTRS(FIELD)				\
@@ -593,7 +591,7 @@ static void run_batch(struct addrmode_test *batch) {
         regs.x = 4;
         regs.y = 4;
     }
-    if (batch->penalties & PF_DPALIGN) {
+    if (batch->is65c816 && (batch->penalties & PF_DPALIGN)) {
         regs.dp = 4;
     }
     if (batch->penalties & PF_BCD) {
@@ -610,10 +608,6 @@ static void run_batch(struct addrmode_test *batch) {
     }
     clockticks6502 = 0;
     while (regs.pc != ENDTEST_PC) {
-        int32_t ea;
-        char line[16];
-        disasm(regs.pc, 0, TESTPROG, line, sizeof(line)-1, 0, regs.status, &ea);
-        logln("%04hX: %.15s", regs.pc, line);
       if (clockticks6502 > 1000)
             fail("runaway test? ran more than 1000 cycles: PC=%04hX, funcname=%s, %s", regs.pc, batch->funcname, attrs_str(&batch->attrs));
         current_test = (struct instruction_test){
@@ -621,9 +615,9 @@ static void run_batch(struct addrmode_test *batch) {
             .pc = regs.pc,
             .funcname = batch->funcname,
             .is65c816 = regs.is65c816,
-            .e = regs.e,
-            .m = (regs.status & FLAG_MEMORY_WIDTH) != 0,
-            .x = (regs.status & FLAG_INDEX_WIDTH) != 0,
+            .e = !batch->is65c816 || regs.e,
+            .m = !batch->is65c816 || (regs.status & FLAG_MEMORY_WIDTH) != 0,
+            .x = !batch->is65c816 || (regs.status & FLAG_INDEX_WIDTH) != 0,
             .status = regs.status,
             .sp = regs.sp,
             .penalties = ((regs.dp & 0x00FF) ? PF_DPALIGN : 0) | ((regs.status & FLAG_DECIMAL) ? PF_BCD : 0),
@@ -1313,14 +1307,14 @@ int main() {
 
     c02_log = open_log_file(c02_log_path);
 
-    // for (size_t i = 0; i < countof(all_c816_tests); i++) {
-    //     // if (strcmp(all_c816_tests[i].funcname, "absolute_rmw")) continue;
-    //     //  && strcmp(all_c816_tests[i].funcname, "stack_rel_indy")) continue;
-    //     run_c816_test(all_c816_tests[i]);
-    // }
+    for (size_t i = 0; i < countof(all_c816_tests); i++) {
+        // if (strcmp(all_c816_tests[i].funcname, "absolute_rmw")) continue;
+        //  && strcmp(all_c816_tests[i].funcname, "stack_rel_indy")) continue;
+        run_c816_test(all_c816_tests[i]);
+    }
 
     for (size_t i = 0; i < countof(all_c02_tests); i++) {
-        if (strcmp(all_c02_tests[i].funcname, "direct_rmw")) continue;
+        // if (strcmp(all_c02_tests[i].funcname, "direct_rmw")) continue;
         run_c02_test(all_c02_tests[i]);
     }
 

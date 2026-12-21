@@ -1,0 +1,371 @@
+================================================================================
+absolute (adc, and, bit, cmp, cpx, cpy, eor, lda, ldx, ldy, ora, sbc, sta, stx, sty, stz)
+65C02 PIX=0 PDP=0 PBCD=0
+	1: READ  OPCODE (PC)
+	2: READ  AAL (PC+1)
+	3: READ  AAH (PC+2)
+	4: R/W   DATA L (04FC)
+
+absolute (adc, sbc)
+65C02 PIX=0 PDP=0 PBCD=1
+	1: READ  OPCODE (PC)
+	2: READ  AAL (PC+1)
+	3: READ  AAH (PC+2)
+	4: READ  DATA L (04FC)
+	5: IO
+
+================================================================================
+absolute_jmp (jmp)
+65C02 PIX=0 PDP=0 PBCD=0
+	1: READ  OPCODE (PC)
+	2: READ  AAL (PC+1)
+	3: READ  AAH (PC+2)
+
+================================================================================
+absolute_jsr (jsr)
+65C02 PIX=0 PDP=0 PBCD=0
+	1: READ  OPCODE (PC)
+	2: READ  AAL (PC+1)
+	3: READ  AAH (PC+2)
+	4: IO
+	5: PUSH  (01FD)
+	6: PUSH  (01FC)
+
+================================================================================
+absolute_rmw (asl, dec, inc, lsr, rol, ror, trb, tsb)
+65C02 PIX=0 PDP=0 PBCD=0
+	1: READ  OPCODE (PC)
+	2: READ  AAL (PC+1)
+	3: READ  AAH (PC+2)
+	4: READ  DATA L (04FC)
+	5: IO
+	6: WRITE DATA L (04FC)
+
+================================================================================
+absolute_indx_jmp (jmp)
+65C02 PIX=0 PDP=0 PBCD=0
+	1: READ  OPCODE (PC)
+	2: READ  AAL (PC+1)
+	3: READ  AAH (PC+2)
+	4: IO
+	5: READ  NEW PCL (0A53)
+	6: READ  NEW PCH (0A54)
+
+================================================================================
+absolute_ind_jmp (jmp)
+65C02 PIX=0 PDP=0 PBCD=0
+	1: READ  OPCODE (PC)
+	2: READ  AAL (PC+1)
+	3: READ  AAH (PC+2)
+	4: IO
+	5: READ  NEW PCL (0A55)
+	6: READ  NEW PCH (0A56)
+
+================================================================================
+absolute_x (adc, and, bit, cmp, eor, lda, ldy, ora, sbc)
+65C02 PIX=0 PDP=0 PBCD=0
+	1: READ  OPCODE (PC)
+	2: READ  AAL (PC+1)
+	3: READ  AAH (PC+2)
+	4: READ  DATA L (04FC)
+
+absolute_x (adc, and, bit, cmp, eor, lda, ldy, ora, sbc, sta, stz)
+65C02 PIX=1 PDP=0 PBCD=0
+	1: READ  OPCODE (PC)
+	2: READ  AAL (PC+1)
+	3: READ  AAH (PC+2)
+	4: IO
+	5: R/W   DATA L (04FC)
+
+absolute_x (adc, sbc)
+65C02 PIX=0 PDP=0 PBCD=1
+	1: READ  OPCODE (PC)
+	2: READ  AAL (PC+1)
+	3: READ  AAH (PC+2)
+	4: READ  DATA L (04FC)
+	5: IO
+
+absolute_x (adc, sbc)
+65C02 PIX=1 PDP=0 PBCD=1
+	1: READ  OPCODE (PC)
+	2: READ  AAL (PC+1)
+	3: READ  AAH (PC+2)
+	4: IO
+	5: READ  DATA L (0500)
+	6: IO
+
+================================================================================
+absolute_x_rmw (asl, lsr, rol, ror)
+65C02 PIX=0 PDP=0 PBCD=0
+	1: READ  OPCODE (PC)
+	2: READ  AAL (PC+1)
+	3: READ  AAH (PC+2)
+	4: READ  DATA L (04FC)
+	5: IO
+	6: WRITE DATA L (04FC)
+
+absolute_x_rmw (asl, dec, inc, lsr, rol, ror)
+65C02 PIX=1 PDP=0 PBCD=0
+	1: READ  OPCODE (PC)
+	2: READ  AAL (PC+1)
+	3: READ  AAH (PC+2)
+	4: IO
+	5: READ  DATA L (04FC)
+	6: IO
+	7: WRITE DATA L (04FC)
+
+================================================================================
+absolute_y (adc, and, cmp, eor, lda, ldx, ora, sbc)
+65C02 PIX=0 PDP=0 PBCD=0
+	1: READ  OPCODE (PC)
+	2: READ  AAL (PC+1)
+	3: READ  AAH (PC+2)
+	4: READ  DATA L (04FC)
+
+absolute_y (adc, and, cmp, eor, lda, ldx, ora, sbc, sta)
+65C02 PIX=1 PDP=0 PBCD=0
+	1: READ  OPCODE (PC)
+	2: READ  AAL (PC+1)
+	3: READ  AAH (PC+2)
+	4: IO
+	5: R/W   DATA L (04FC)
+
+absolute_y (adc, sbc)
+65C02 PIX=0 PDP=0 PBCD=1
+	1: READ  OPCODE (PC)
+	2: READ  AAL (PC+1)
+	3: READ  AAH (PC+2)
+	4: READ  DATA L (04FC)
+	5: IO
+
+absolute_y (adc, sbc)
+65C02 PIX=1 PDP=0 PBCD=1
+	1: READ  OPCODE (PC)
+	2: READ  AAL (PC+1)
+	3: READ  AAH (PC+2)
+	4: IO
+	5: READ  DATA L (0500)
+	6: IO
+
+================================================================================
+accum (asl, dec, inc, lsr, rol, ror)
+65C02 PIX=0 PDP=0 PBCD=0
+	1: READ  OPCODE (PC)
+	2: IO
+
+================================================================================
+direct (adc, and, bit, cmp, cpx, cpy, eor, lda, ldx, ldy, ora, sbc, sta, stx, sty, stz)
+65C02 PIX=1 PDP=0 PBCD=0
+	1: READ  OPCODE (PC)
+	2: READ  DO  (PC+1)
+	3: R/W   DATA L (0026)
+
+direct (adc, sbc)
+65C02 PIX=1 PDP=0 PBCD=1
+	1: READ  OPCODE (PC)
+	2: READ  DO  (PC+1)
+	3: READ  DATA L (0026)
+	4: IO
+
+================================================================================
+direct_rmw (asl, dec, inc, lsr, rol, ror, trb, tsb)
+65C02 PIX=0 PDP=0 PBCD=0
+	1: READ  OPCODE (PC)
+	2: READ  DO  (PC+1)
+	3: READ  DATA L (0026)
+	4: IO
+	5: WRITE DATA L (0026)
+
+================================================================================
+direct_indx (adc, and, cmp, eor, lda, ora, sbc, sta)
+65C02 PIX=0 PDP=0 PBCD=0
+	1: READ  OPCODE (PC)
+	2: READ  DO  (PC+1)
+	3: IO
+	4: READ  AAL (002E)
+	5: READ  AAH (002F)
+	6: R/W   DATA L (04FC)
+
+direct_indx (adc, sbc)
+65C02 PIX=0 PDP=0 PBCD=1
+	1: READ  OPCODE (PC)
+	2: READ  DO  (PC+1)
+	3: IO
+	4: READ  AAL (002E)
+	5: READ  AAH (002F)
+	6: READ  DATA L (04FC)
+	7: IO
+
+================================================================================
+direct_ind (adc, and, cmp, eor, lda, ora, sbc, sta)
+65C02 PIX=0 PDP=0 PBCD=0
+	1: READ  OPCODE (PC)
+	2: READ  DO  (PC+1)
+	3: READ  AAL (002E)
+	4: READ  AAH (002F)
+	5: R/W   DATA L (04FC)
+
+direct_ind (adc, sbc)
+65C02 PIX=0 PDP=0 PBCD=1
+	1: READ  OPCODE (PC)
+	2: READ  DO  (PC+1)
+	3: READ  AAL (002E)
+	4: READ  AAH (002F)
+	5: READ  DATA L (04FC)
+	6: IO
+
+================================================================================
+direct_indy (adc, and, cmp, eor, lda, ora, sbc)
+65C02 PIX=0 PDP=0 PBCD=0
+	1: READ  OPCODE (PC)
+	2: READ  DO  (PC+1)
+	3: READ  AAL (002E)
+	4: READ  AAH (002F)
+	5: READ  DATA L (04FC)
+
+direct_indy (adc, and, cmp, eor, lda, ora, sbc, sta)
+65C02 PIX=1 PDP=0 PBCD=0
+	1: READ  OPCODE (PC)
+	2: READ  DO  (PC+1)
+	3: READ  AAL (002E)
+	4: READ  AAH (002F)
+	5: IO
+	6: R/W   DATA L (04FC)
+
+direct_indy (adc, sbc)
+65C02 PIX=0 PDP=0 PBCD=1
+	1: READ  OPCODE (PC)
+	2: READ  DO  (PC+1)
+	3: READ  AAL (002E)
+	4: READ  AAH (002F)
+	5: READ  DATA L (04FC)
+	6: IO
+
+direct_indy (adc, sbc)
+65C02 PIX=1 PDP=0 PBCD=1
+	1: READ  OPCODE (PC)
+	2: READ  DO  (PC+1)
+	3: READ  AAL (002E)
+	4: READ  AAH (002F)
+	5: IO
+	6: READ  DATA L (0500)
+	7: IO
+
+================================================================================
+direct_x (adc, and, bit, cmp, eor, ldy, ora, sbc, sta, sty, stz)
+65C02 PIX=0 PDP=0 PBCD=0
+	1: READ  OPCODE (PC)
+	2: IO
+	3: READ  DO  (PC+1)
+	4: R/W   DATA L (0026)
+
+direct_x (adc, sbc)
+65C02 PIX=0 PDP=0 PBCD=1
+	1: READ  OPCODE (PC)
+	2: IO
+	3: READ  DO  (PC+1)
+	4: READ  DATA L (0026)
+	5: IO
+
+================================================================================
+direct_x_rmw (asl, dec, inc, lsr, rol, ror)
+65C02 PIX=0 PDP=0 PBCD=0
+	1: READ  OPCODE (PC)
+	2: IO
+	3: READ  DO  (PC+1)
+	4: READ  DATA L (0026)
+	5: IO
+	6: WRITE DATA L (0026)
+
+================================================================================
+direct_y (ldx, stx)
+65C02 PIX=0 PDP=0 PBCD=0
+	1: READ  OPCODE (PC)
+	2: IO
+	3: READ  DO  (PC+1)
+	4: R/W   DATA L (0026)
+
+================================================================================
+immed (adc, and, bit, cmp, cpx, cpy, eor, lda, ldx, ldy, ora, sbc)
+65C02 PIX=0 PDP=0 PBCD=0
+	1: READ  OPCODE (PC)
+	2: READ  IDL (PC+1)
+
+immed (adc, sbc)
+65C02 PIX=0 PDP=0 PBCD=1
+	1: READ  OPCODE (PC)
+	2: READ  IDL (PC+1)
+	3: IO
+
+================================================================================
+implied (clc, cld, clv, dex, dey, inx, iny, nop, sec, sed, sei, tax, tay, tsx, txa, txs, tya)
+65C02 PIX=0 PDP=0 PBCD=0
+	1: READ  OPCODE (PC)
+	2: IO
+
+================================================================================
+stack_push_pull (pha, php, phx, phy)
+65C02 PIX=0 PDP=0 PBCD=0
+	1: READ  OPCODE (PC)
+	2: IO
+	3: PUSH  (01FC)
+
+stack_push_pull (plp, plx, ply)
+65C02 PIX=0 PDP=0 PBCD=0
+	1: READ  OPCODE (PC)
+	2: IO
+	3: IO
+	4: PULL  (01FA)
+
+================================================================================
+stack_rti (rti)
+65C02 PIX=0 PDP=0 PBCD=0
+	1: READ  OPCODE (PC)
+	2: IO
+	3: IO
+	4: PULL  (01FB)
+	5: PULL  (01FC)
+	6: PULL  (01FD)
+
+================================================================================
+stack_rts (pha)
+65C02 PIX=0 PDP=0 PBCD=0
+	1: READ  OPCODE (PC)
+	2: IO
+	3: PUSH  (01FC)
+
+stack_rts (lda)
+65C02 PIX=0 PDP=0 PBCD=0
+	1: READ  OPCODE (PC)
+	2: READ  IDL (PC+1)
+
+stack_rts (rts)
+65C02 PIX=0 PDP=0 PBCD=0
+	1: READ  OPCODE (PC)
+	2: IO
+	3: IO
+	4: PULL  (01FE)
+	5: PULL  (01FF)
+	6: IO
+
+================================================================================
+relative_nottaken (bcc, bcs, beq, bmi, bne, bpl, bvc, bvs)
+65C02 PIX=0 PDP=0 PBCD=0
+	1: READ  OPCODE (PC)
+	2: READ  OFFSET L (PC+1)
+
+================================================================================
+relative_taken (bcc, bcs, beq, bmi, bne, bpl, bra, bvc, bvs)
+65C02 PIX=0 PDP=0 PBCD=0
+	1: READ  OPCODE (PC)
+	2: READ  OFFSET L (PC+1)
+	3: IO
+
+================================================================================
+relative_cross_page (bcc, bcs, beq, bmi, bne, bpl, bra, bvc, bvs)
+65C02 PIX=0 PDP=0 PBCD=0
+	1: READ  OPCODE (PC)
+	2: READ  OFFSET L (PC+1)
+	3: IO
+	4: IO
+

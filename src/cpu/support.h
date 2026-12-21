@@ -164,6 +164,7 @@ void reset6502(bool c816) {
         optable = optable_c816;
         addrtable = addrtable_c816;
     } else {
+		// TODO: I think FLAG_BREAK should also be set. php always has xx11xxxx on 65C02
         regs.status |= FLAG_CONSTANT;
         regs.is65c816 = false;
         ticktable = ticktable_c02;
