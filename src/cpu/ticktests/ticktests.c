@@ -330,7 +330,7 @@ static void init_mem(uint16_t test_target, bool is65c816) {
     // init with ENDTEST_PC on stack for final rts
     *(uint16_t*)(TESTPROG+0x1fe) = (ENDTEST_PC-1);
 
-    dump_mem("mem.dump");
+    // dump_mem("mem.dump");
 }
 
 static uint16_t lookup_sym(char const *sym, bool is65c816) {
