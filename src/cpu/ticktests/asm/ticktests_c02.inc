@@ -400,7 +400,14 @@ target:
     rts
 .endproc
 
-;; no stp or wai
+;; no stp
+
+.code
+.proc interrupts
+    brk #0
+    wai
+    rts
+.endproc
 
 .code
 .proc stack_push_pull

@@ -48,8 +48,8 @@ absolute_indx_jmp (jmp)
 	2: READ  AAL (PC+1)
 	3: READ  AAH (PC+2)
 	4: IO
-	5: READ  NEW PCL (0B5E)
-	6: READ  NEW PCH (0B5F)
+	5: READ  NEW PCL (0B64)
+	6: READ  NEW PCH (0B65)
 
 ================================================================================
 absolute_indx_jsr (jsr)
@@ -60,8 +60,8 @@ absolute_indx_jsr (jsr)
 	4: PUSH  (01FC)
 	5: READ  AAH (PC+2)
 	6: IO
-	7: READ  NEW PCL (0B60)
-	8: READ  NEW PCH (0B61)
+	7: READ  NEW PCL (0B66)
+	8: READ  NEW PCH (0B67)
 
 ================================================================================
 absolute_ind_jml (jml)
@@ -69,9 +69,9 @@ absolute_ind_jml (jml)
 	1: READ  OPCODE (PC)
 	2: READ  AAL (PC+1)
 	3: READ  AAH (PC+2)
-	4: READ  NEW PCL (0B62)
-	5: READ  NEW PCH (0B63)
-	6: READ  NEW PBR (0B64)
+	4: READ  NEW PCL (0B68)
+	5: READ  NEW PCH (0B69)
+	6: READ  NEW PBR (0B6A)
 
 ================================================================================
 absolute_ind_jmp (jmp)
@@ -79,8 +79,8 @@ absolute_ind_jmp (jmp)
 	1: READ  OPCODE (PC)
 	2: READ  AAL (PC+1)
 	3: READ  AAH (PC+2)
-	4: READ  NEW PCL (0B65)
-	5: READ  NEW PCH (0B66)
+	4: READ  NEW PCL (0B6B)
+	5: READ  NEW PCH (0B6C)
 
 ================================================================================
 absolute_long (adc, and, cmp, eor, lda, ora, sbc, sta)
@@ -427,6 +427,24 @@ implied (wdm)
 	2: READ  PC+1 (0B01)
 
 ================================================================================
+interrupts (brk, cop)
+65816 E=0 M=1 X=0 PIX=0 PDP=0 PBCD=0
+	1: READ  OPCODE (PC)
+	2: READ  PC+1 (0B04)
+	3: PUSH  (01FD)
+	4: PUSH  (01FC)
+	5: PUSH  (01FB)
+	6: PUSH  (01FA)
+	7: READ  AAVL
+	8: READ  AAVH
+
+interrupts (wai)
+65816 E=0 M=1 X=0 PIX=0 PDP=0 PBCD=0
+	1: READ  OPCODE (PC)
+	2: IO
+	3: IO
+
+================================================================================
 stack_push_pull (pha, phb, phk, php)
 65816 E=0 M=1 X=0 PIX=0 PDP=0 PBCD=0
 	1: READ  OPCODE (PC)
@@ -542,7 +560,7 @@ stack_rtl (rtl)
 stack_rel (adc, and, cmp, eor, lda, ora, sbc, sta)
 65816 E=0 M=1 X=0 PIX=0 PDP=0 PBCD=0
 	1: READ  OPCODE (PC)
-	2: READ  PC+1 (0B3C)
+	2: READ  PC+1 (0B42)
 	3: IO
 	4: R/W   DATA L (01FD)
 
@@ -550,7 +568,7 @@ stack_rel (adc, and, cmp, eor, lda, ora, sbc, sta)
 stack_rel_indy (adc, and, cmp, eor, lda, ora, sbc, sta)
 65816 E=0 M=1 X=0 PIX=0 PDP=0 PBCD=0
 	1: READ  OPCODE (PC)
-	2: READ  PC+1 (0B56)
+	2: READ  PC+1 (0B5C)
 	3: IO
 	4: READ  AAL (01FC)
 	5: READ  AAH (01FD)

@@ -452,16 +452,19 @@ static void step_test() {
     start_regs = regs;
 
     step6502();
+    if (waiting) {
+        // we'll test wai as though in interrupt fired immediately
+        uint8_t status = regs.status;
+        regs.status |= FLAG_INTERRUPT;
+        irq6502();
+        regs.status = status;
+    }
     if (penaltyaddr) current_test.penalties |= PF_INDEXPAGE;
     current_test.opcode = opcode;
     if (current_test.cycles > (int64_t)this_tick()) {
         fail("ticks are bad and stuff");
     }
     current_test.cycles = (int)this_tick();
-    if (opcode == 0xCB /* wai */) {
-        waiting = 0; // there's no interrupts
-        return;
-    }
 }
 
 static inline bool is_branch(uint8_t opcode, bool is65c816) {
@@ -1079,6 +1082,8 @@ static void print_grouped_results(struct grouped_results *results, char const *f
                     logln("PULL  (%04hX)", acc->address);
                 else if (data)
                     logln("READ  %s (%04hX)", data, acc->address);
+                else if (acc->address >= 0xffe0)
+                    logln("READ  AAV%c", (acc->address & 1) ? 'H' : 'L');
                 else
                     logln("READ  %04hX !!CAN'T DETERMINE", acc->address);
             }
@@ -1146,6 +1151,12 @@ struct test_init_values {
     // jsr relative_taken
     // jsr relative_cross_page
 
+static bool is_interrupt_test(uint8_t opcode, bool is65c816) {
+    if (opcode == 0x00 /* brk */ || opcode == 0xCB /* wai */) return true;
+    if (is65c816 && opcode == 0x02 /* cop */) return true;
+    return false;
+}
+
 struct test_init_values all_c816_tests[] = {
     { "absolute", PF_NONE | PF_BCD, abso_no_jmp },
     { "absolute_jmp", PF_NONE, is_any_absolute},
@@ -1176,6 +1187,7 @@ struct test_init_values all_c816_tests[] = {
     { "direct_y", PF_DPALIGN | PF_BCD, is_any_dp },
     { "immed", PF_BCD, is_immediate },
     { "implied", PF_NONE, is_implied },
+    { "interrupts", PF_NONE, is_interrupt_test },
     { "stack_push_pull", PF_NONE, is_push_pull },
     { "stack_pea", PF_NONE, is_immediate },
     { "stack_pei", PF_DPALIGN, is_any_dp },
@@ -1211,6 +1223,7 @@ static struct test_init_values all_c02_tests[] = {
     { "direct_y", PF_BCD, is_any_dp },
     { "immed", PF_BCD, is_immediate },
     { "implied", PF_NONE, is_implied },
+    { "interrupts", PF_NONE, is_interrupt_test },
     { "stack_push_pull", PF_NONE, is_push_pull },
     { "stack_rti", PF_NONE, is_implied },
     { "stack_rts", PF_NONE, NULL },

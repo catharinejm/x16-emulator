@@ -95,6 +95,9 @@ top:
 
     jsr immed
     jsr implied
+
+    ; jsr interrupts ;; don't test in emu, brk will crash it
+
     jsr stack_push_pull
     jsr stack_pea
     jsr stack_pei
@@ -528,7 +531,15 @@ done:
     rts
 .endproc
 
-;; no stp or wai
+;; no stp
+
+.code
+.proc interrupts
+    brk #0
+    cop #0
+    wai
+    rts
+.endproc
 
 .code
 .proc stack_push_pull
