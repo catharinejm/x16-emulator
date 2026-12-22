@@ -207,7 +207,6 @@ read6502(uint16_t address, uint8_t bank) {
 uint8_t
 real_read6502(uint16_t address, uint8_t bank, bool debugOn, int16_t x16Bank)
 {
-	if (!debugOn) clockticks6502++;
 	if (is_gen2 && bank != 0) { // RAM
 		if (bank < num_banks) {
 			return RAM[bank * BANK_SIZE + address];
@@ -269,7 +268,6 @@ real_read6502(uint16_t address, uint8_t bank, bool debugOn, int16_t x16Bank)
 void
 write6502(uint16_t address, uint8_t bank, uint8_t value)
 {
-	clockticks6502++;
 	if (!is_gen2) bank = 0;
 
 	if(reportUsageStatisticsFilename!=NULL) {

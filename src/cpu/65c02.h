@@ -27,7 +27,8 @@ static void ainx() { 		// absolute indexed branch
         return; // jsr (addr,X) is weird, push happens between addr byte reads. everything handled in jsr()
     }
     uint16_t eahelp, eahelp2;
-    eahelp = (uint16_t)read6502(regs.pc, regs.k) | (uint16_t)((uint16_t)read6502(regs.pc+1, regs.k) << 8);
+    eahelp = (uint16_t)tick_read6502(regs.pc, regs.k);
+	eahelp |= (uint16_t)((uint16_t)tick_read6502(regs.pc+1, regs.k) << 8);
     eahelp = (eahelp + regs.x) & 0xFFFF;
 #if 0
     eahelp2 = (eahelp & 0xFF00) | ((eahelp + 1) & 0x00FF); //replicate 6502 page-boundary wraparound bug
@@ -35,7 +36,8 @@ static void ainx() { 		// absolute indexed branch
     eahelp2 = eahelp + 1; // the 65c02 doesn't have the bug
 #endif
     clockticks6502++; // 1 cycle for add X
-    ea = (uint16_t)read6502(eahelp, regs.k) | ((uint16_t)read6502(eahelp2, regs.k) << 8);
+    ea = (uint16_t)tick_read6502(eahelp, regs.k);
+	ea |= ((uint16_t)tick_read6502(eahelp2, regs.k) << 8);
     regs.pc += 2;
 }
 
@@ -166,11 +168,20 @@ static void wai() {
 //                                     BBR and BBS
 //
 // *******************************************************************************************
+static uint8_t do_zprel() {
+    if (warn_rockwell) rockwell_warning("BBR");
+	ea = (uint16_t)tick_read6502(regs.pc++, 0);
+    uint8_t value = getvalue(0);
+    clockticks6502++; // 1 cycle to compare
+
+	reladdr = (uint16_t)tick_read6502(regs.pc++, 0); // rel addr is read on cycle 4
+	if (reladdr & 0x80) reladdr |= 0xFF00;
+    return value;
+}
+
 static void bbr(uint16_t bitmask)
 {
-    if (warn_rockwell) rockwell_warning("BBR");
-    uint8_t value = getvalue(0);
-    clockticks6502++;
+    uint8_t value = do_zprel();
 	if ((value & bitmask) == 0) {
 		oldpc = regs.pc;
 		regs.pc += reladdr;
@@ -190,9 +201,8 @@ static void bbr7() { bbr(0x80); }
 
 static void bbs(uint16_t bitmask)
 {
-    if (warn_rockwell) rockwell_warning("BBS");
-    uint8_t value = getvalue(0);
-    clockticks6502++;
+    uint8_t value = do_zprel();
+
 	if ((value & bitmask) != 0) {
 		oldpc = regs.pc;
 		regs.pc += reladdr;
