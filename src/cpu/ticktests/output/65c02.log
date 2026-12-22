@@ -400,18 +400,18 @@ rockwell_branch_nottaken (bbr0, bbr1, bbr2, bbr3, bbr4, bbr5, bbr6, bbr7, bbs0, 
 65C02 PIX=0 PDP=0 PBCD=0
 	1: READ  OPCODE (PC)
 	2: READ  DO  (PC+1)
-	3: READ  OFFSET L (PC+2)
-	4: READ  DATA L (0026)
-	5: IO
+	3: READ  DATA L (0026)
+	4: IO
+	5: READ  OFFSET L (PC+2)
 
 ================================================================================
 rockwell_branch_taken (bbr0, bbr1, bbr2, bbr3, bbr4, bbr5, bbr6, bbr7, bbs0, bbs1, bbs2, bbs3, bbs4, bbs5, bbs6, bbs7)
 65C02 PIX=0 PDP=0 PBCD=0
 	1: READ  OPCODE (PC)
 	2: READ  DO  (PC+1)
-	3: READ  OFFSET L (PC+2)
-	4: READ  DATA L (0026)
-	5: IO
+	3: READ  DATA L (0026)
+	4: IO
+	5: READ  OFFSET L (PC+2)
 	6: IO
 
 ================================================================================
@@ -419,9 +419,9 @@ rockwell_cross_page (bbr0, bbs0)
 65C02 PIX=0 PDP=0 PBCD=0
 	1: READ  OPCODE (PC)
 	2: READ  DO  (PC+1)
-	3: READ  OFFSET L (PC+2)
-	4: READ  DATA L (0026)
-	5: IO
+	3: READ  DATA L (0026)
+	4: IO
+	5: READ  OFFSET L (PC+2)
 	6: IO
 	7: IO
 
