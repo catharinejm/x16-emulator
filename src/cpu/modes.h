@@ -253,11 +253,7 @@ static void ind0p() { // (zp) used by PEI, which doesn't do wraparound calculati
 }
 
 static void zprel() { // zero-page, relative for branch ops (8-bit immediatel value, sign-extended) - only used for the 65C02's Rockwell extensions
-	ea = (uint16_t)tick_read6502(regs.pc, 0);
-	reladdr = (uint16_t)tick_read6502(regs.pc+1, 0);
-	if (reladdr & 0x80) reladdr |= 0xFF00;
-
-	regs.pc += 2;
+    // implemented in the instructions because the value has to be read from zp and compared before the reladdr is read
 }
 
 static void sr() { // absolute,S

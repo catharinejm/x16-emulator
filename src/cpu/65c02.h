@@ -168,11 +168,20 @@ static void wai() {
 //                                     BBR and BBS
 //
 // *******************************************************************************************
+static uint8_t do_zprel() {
+    if (warn_rockwell) rockwell_warning("BBR");
+	ea = (uint16_t)tick_read6502(regs.pc++, 0);
+    uint8_t value = getvalue(0);
+    clockticks6502++; // 1 cycle to compare
+
+	reladdr = (uint16_t)tick_read6502(regs.pc++, 0); // rel addr is read on cycle 4
+	if (reladdr & 0x80) reladdr |= 0xFF00;
+    return value;
+}
+
 static void bbr(uint16_t bitmask)
 {
-    if (warn_rockwell) rockwell_warning("BBR");
-    uint8_t value = getvalue(0);
-    clockticks6502++;
+    uint8_t value = do_zprel();
 	if ((value & bitmask) == 0) {
 		oldpc = regs.pc;
 		regs.pc += reladdr;
@@ -192,9 +201,8 @@ static void bbr7() { bbr(0x80); }
 
 static void bbs(uint16_t bitmask)
 {
-    if (warn_rockwell) rockwell_warning("BBS");
-    uint8_t value = getvalue(0);
-    clockticks6502++;
+    uint8_t value = do_zprel();
+
 	if ((value & bitmask) != 0) {
 		oldpc = regs.pc;
 		regs.pc += reladdr;
