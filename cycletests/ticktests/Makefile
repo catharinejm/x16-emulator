@@ -1,27 +1,25 @@
+EMU_ROOT = ../..
+
 SOURCES = ticktests.c
-X16SOURCES = ../../disasm.c
-OBJECTS = $(patsubst %.c,build/%.o,$(SOURCES)) $(patsubst ../../%.c,build/%.o,$(X16SOURCES))
-INCLUDES = $(wildcard ../*.h) $(wildcard ../*.c) $(wildcard ../../*.h)
-CFLAGS = -I../ -std=gnu23 -D_GNU_SOURCE -g -Og -Wall -Wextra -Werror -Wno-unused-parameter -Wno-error=unused-function
+X16SOURCES = $(EMU_ROOT)/src/disasm.c
+OBJECTS = $(patsubst %.c,build/%.o,$(SOURCES)) $(patsubst $(EMU_ROOT)/src/%.c,build/%.o,$(X16SOURCES))
+INCLUDES = $(wildcard $(EMU_ROOT)/src/cpu/*.h) $(wildcard $(EMU_ROOT)/src/cpu/*.c) $(wildcard $(EMU_ROOT)/src/*.h)
+CFLAGS = -I$(EMU_ROOT)/src -std=gnu23 -D_GNU_SOURCE -g -Og -Wall -Wextra -Werror -Wno-unused-parameter -Wno-error=unused-function
 EXE = build/ticktests
 
 build/%.o: %.c $(INCLUDES)
 	@mkdir -p build/
 	gcc $(CFLAGS) -o $@ -c $<
 
-build/%.o: ../../%.c
+build/%.o: $(EMU_ROOT)/src/%.c
 	@mkdir -p build/
 	gcc $(CFLAGS) -I./fake_sdl -Wno-discarded-qualifiers -o $@ -c $<
 
-$(EXE): build-emulator $(OBJECTS)
+$(EXE): $(OBJECTS)
 	gcc $(CFLAGS) -o $@ $(filter %.o,$^)
 
 .PHONY: build
 build: $(EXE)
-
-.PHONY: build-emulator
-build-emulator:
-	$(MAKE) -C ../../.. -j$(shell nprocs)
 
 .PHONY: build-asm
 build-asm:
@@ -37,7 +35,7 @@ clean:
 
 .PHONY: clean-all
 clean-all:
-	$(MAKE) -C ../../.. clean
+	$(MAKE) -C $(EMU_ROOT) clean
 	$(MAKE) -C asm clean
 	$(MAKE) clean
 

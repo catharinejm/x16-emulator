@@ -17,14 +17,14 @@ extern ssize_t write(int fd, void const *buf, size_t count);
 
 #define strnul(STR) strchr((STR), '\0')
 
-#include "fake6502.c"
+#include "cpu/fake6502.c"
 
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunused-variable"
-#include "mnemonics.h"
+#include "cpu/mnemonics.h"
 #pragma GCC diagnostic pop
 
-#include "../../disasm.h"
+#include "disasm.h"
 
 #define zalloc(SZ) calloc(1, SZ)
 #define zalloc_obj(TYP) zalloc(sizeof(TYP))
