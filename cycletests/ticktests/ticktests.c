@@ -304,7 +304,7 @@ static void init_mem(uint16_t test_target, bool is65c816) {
     *(uint16_t*)(TESTPROG+0xFFE4) = 0xFF10;   // COP
 
     // TODO pass path
-    char const *prgpath_c816 = "./asm/build/ticktests.prg";
+    char const *prgpath_c816 = "./asm/build/ticktests_c816.prg";
     char const *prgpath_c02 = "./asm/build/ticktests_c02.prg";
     if (ticktests_c816.prog_start == 0) load_prg(&ticktests_c816, prgpath_c816);
     if (ticktests_c02.prog_start == 0) load_prg(&ticktests_c02, prgpath_c02);
@@ -336,17 +336,12 @@ static void init_mem(uint16_t test_target, bool is65c816) {
 static uint16_t lookup_sym(char const *sym, bool is65c816) {
     // static struct { char *sym; size_t len; uint16_t addr; } cache[256] = {};
     if (symfile_c816.size == 0)
-        symfile_c816 = load_file("./asm/build/ticktests.prg.sym");
+        symfile_c816 = load_file("./asm/build/ticktests_c816.prg.sym");
     if (symfile_c02.size == 0)
         symfile_c02 = load_file("./asm/build/ticktests_c02.prg.sym");
 
     struct filedata symfile = is65c816 ? symfile_c816 : symfile_c02;
     size_t const symlen = strlen(sym);
-    // size_t end_of_cache = 0;
-    // for (size_t i = 0; i < countof(cache); i++, end_of_cache++) {
-    //     if (cache[i].sym == NULL) break;
-    //     if (symlen == cache[i].len && !strcmp(sym, cache[i].sym)) return cache[i].addr;
-    // }
     char const *buf = (char const*)symfile.data;
     char const *const end = buf+symfile.size;
     size_t buflen = symfile.size;
@@ -364,12 +359,6 @@ static uint16_t lookup_sym(char const *sym, bool is65c816) {
             if (*end != ' ' || end - nptr != 6 || addr > (uint64_t)UINT16_MAX)
                 fail("error parsing number: %.6s", nptr);
 
-            // if (end_of_cache < countof(cache)) {
-            //     cache[end_of_cache].sym = malloc(symlen+1);
-            //     strcpy(cache[end_of_cache].sym, sym);
-            //     cache[end_of_cache].len = symlen;
-            //     cache[end_of_cache].addr = (uint16_t)addr;
-            // }
             return (uint16_t)addr;
         }
         char const *nl = memchr(buf, '\n', buflen);

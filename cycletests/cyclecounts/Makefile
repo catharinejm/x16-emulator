@@ -1,11 +1,12 @@
 X16_EMU_ROOT = ../..
+X16_EMU_EXE ?= $(X16_EMU_ROOT)/build/x16emu
 X16_ROM_BIN ?= $(X16_EMU_ROOT)/../x16-rom/build/x16/rom.bin
 
 SOURCES		= $(wildcard src/*.s)
-INCLUDES	= $(wildcard inc/*.inc) $(wildcard src/*.inc)
+INCLUDES	= $(wildcard ../asminc/*.inc) $(wildcard src/*.inc)
 OBJECTS		= $(patsubst src/%.s,build/%.o,$(SOURCES))
 PRG			= build/cyclecounts.prg
-ASMFLAGS	= -I./inc -tnone -g --cpu 65816 --warnings-as-errors --merge-scopes --feature underline_in_numbers --feature string_escapes --feature org_per_seg --verbose
+ASMFLAGS	= -I../asminc -tnone -g --cpu 65816 --warnings-as-errors --merge-scopes --feature underline_in_numbers --feature string_escapes --feature org_per_seg --verbose
 
 DEPS		= build/bashdr.o build/init.o mem.cfg $(INCLUDES)
 
@@ -35,12 +36,12 @@ RUN_ARGS = $(shell [[ -e "$(X16_ROM_BIN)" ]] && echo -n -rom $(X16_ROM_BIN)) -fs
 .PHONY: run-c02
 run-c02: $(PRG) x16emu
 	@mkdir -p files/
-	$(X16_EMU_ROOT)/build/x16emu $(RUN_ARGS) -rockwell -c02 -run $(ARGS)
+	$(X16_EMU_EXE) $(RUN_ARGS) -rockwell -c02 -run $(ARGS)
 
 .PHONY: run-c816
 run-c816: $(PRG) x16emu
 	@mkdir -p files/
-	$(X16_EMU_ROOT)/build/x16emu $(RUN_ARGS) -c816 -run $(ARGS)
+	$(X16_EMU_EXE) $(RUN_ARGS) -c816 -run $(ARGS)
 
 .PHONY: force
 force:

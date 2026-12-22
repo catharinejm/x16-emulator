@@ -1,22 +1,29 @@
-EMU_ROOT = ../..
+X16_EMU_ROOT = ../..
 
 SOURCES = ticktests.c
-X16SOURCES = $(EMU_ROOT)/src/disasm.c
-OBJECTS = $(patsubst %.c,build/%.o,$(SOURCES)) $(patsubst $(EMU_ROOT)/src/%.c,build/%.o,$(X16SOURCES))
-INCLUDES = $(wildcard $(EMU_ROOT)/src/cpu/*.h) $(wildcard $(EMU_ROOT)/src/cpu/*.c) $(wildcard $(EMU_ROOT)/src/*.h)
-CFLAGS = -I$(EMU_ROOT)/src -std=gnu23 -D_GNU_SOURCE -g -Og -Wall -Wextra -Werror -Wno-unused-parameter -Wno-error=unused-function
+X16SOURCES = $(X16_EMU_ROOT)/src/disasm.c
+OBJECTS = $(patsubst %.c,build/%.o,$(SOURCES)) $(patsubst $(X16_EMU_ROOT)/src/%.c,build/%.o,$(X16SOURCES))
+INCLUDES = $(wildcard $(X16_EMU_ROOT)/src/cpu/*.h) $(wildcard $(X16_EMU_ROOT)/src/cpu/*.c) $(wildcard $(X16_EMU_ROOT)/src/*.h)
+CFLAGS = -I$(X16_EMU_ROOT)/src -I$(X16_EMU_ROOT)/src/cpu -std=gnu23 -D_GNU_SOURCE -g -Og -Wall -Wextra -Werror -Wno-unused-parameter -Wno-error=unused-function
 EXE = build/ticktests
 
-build/%.o: %.c $(INCLUDES)
+.PHONY: all
+all: build
+
+build/%.o: %.c $(INCLUDES) x16emu
 	@mkdir -p build/
 	gcc $(CFLAGS) -o $@ -c $<
 
-build/%.o: $(EMU_ROOT)/src/%.c
+build/%.o: $(X16_EMU_ROOT)/src/%.c
 	@mkdir -p build/
 	gcc $(CFLAGS) -I./fake_sdl -Wno-discarded-qualifiers -o $@ -c $<
 
 $(EXE): $(OBJECTS)
 	gcc $(CFLAGS) -o $@ $(filter %.o,$^)
+
+.PHONY: x16emu
+x16emu:
+	$(MAKE) -C $(X16_EMU_ROOT) -j$(shell nproc) ARGS=
 
 .PHONY: build
 build: $(EXE)
@@ -35,7 +42,7 @@ clean:
 
 .PHONY: clean-all
 clean-all:
-	$(MAKE) -C $(EMU_ROOT) clean
+	$(MAKE) -C $(X16_EMU_ROOT) clean
 	$(MAKE) -C asm clean
 	$(MAKE) clean
 
