@@ -169,7 +169,6 @@ static void wai() {
 //
 // *******************************************************************************************
 static uint8_t do_zprel() {
-    if (warn_rockwell) rockwell_warning("BBR");
 	ea = (uint16_t)tick_read6502(regs.pc++, 0);
     uint8_t value = getvalue(0);
     clockticks6502++; // 1 cycle to compare
@@ -181,6 +180,7 @@ static uint8_t do_zprel() {
 
 static void bbr(uint16_t bitmask)
 {
+    if (warn_rockwell) rockwell_warning("BBR");
     uint8_t value = do_zprel();
 	if ((value & bitmask) == 0) {
 		oldpc = regs.pc;
@@ -201,6 +201,7 @@ static void bbr7() { bbr(0x80); }
 
 static void bbs(uint16_t bitmask)
 {
+    if (warn_rockwell) rockwell_warning("BBS");
     uint8_t value = do_zprel();
 
 	if ((value & bitmask) != 0) {
@@ -226,20 +227,33 @@ static void bbs7() { bbs(0x80); }
 //
 // *******************************************************************************************
 
-static void smb0() { if (warn_rockwell) rockwell_warning("SMB0"); clockticks6502++; putvalue(getvalue(0) | 0x01, 0); }
-static void smb1() { if (warn_rockwell) rockwell_warning("SMB1"); clockticks6502++; putvalue(getvalue(0) | 0x02, 0); }
-static void smb2() { if (warn_rockwell) rockwell_warning("SMB2"); clockticks6502++; putvalue(getvalue(0) | 0x04, 0); }
-static void smb3() { if (warn_rockwell) rockwell_warning("SMB3"); clockticks6502++; putvalue(getvalue(0) | 0x08, 0); }
-static void smb4() { if (warn_rockwell) rockwell_warning("SMB4"); clockticks6502++; putvalue(getvalue(0) | 0x10, 0); }
-static void smb5() { if (warn_rockwell) rockwell_warning("SMB5"); clockticks6502++; putvalue(getvalue(0) | 0x20, 0); }
-static void smb6() { if (warn_rockwell) rockwell_warning("SMB6"); clockticks6502++; putvalue(getvalue(0) | 0x40, 0); }
-static void smb7() { if (warn_rockwell) rockwell_warning("SMB7"); clockticks6502++; putvalue(getvalue(0) | 0x80, 0); }
+static void smb(uint8_t bitmask) {
+    if (warn_rockwell) rockwell_warning("SMB");
+    uint8_t value = getvalue(0);
+    clockticks6502++;
+    putvalue(value | bitmask, 0);
+}
+static void smb0() { smb(0x01); }
+static void smb1() { smb(0x02); }
+static void smb2() { smb(0x04); }
+static void smb3() { smb(0x08); }
+static void smb4() { smb(0x10); }
+static void smb5() { smb(0x20); }
+static void smb6() { smb(0x40); }
+static void smb7() { smb(0x80); }
 
-static void rmb0() { if (warn_rockwell) rockwell_warning("RMB0"); clockticks6502++; putvalue(getvalue(0) & ~0x01, 0); }
-static void rmb1() { if (warn_rockwell) rockwell_warning("RMB1"); clockticks6502++; putvalue(getvalue(0) & ~0x02, 0); }
-static void rmb2() { if (warn_rockwell) rockwell_warning("RMB2"); clockticks6502++; putvalue(getvalue(0) & ~0x04, 0); }
-static void rmb3() { if (warn_rockwell) rockwell_warning("RMB3"); clockticks6502++; putvalue(getvalue(0) & ~0x08, 0); }
-static void rmb4() { if (warn_rockwell) rockwell_warning("RMB4"); clockticks6502++; putvalue(getvalue(0) & ~0x10, 0); }
-static void rmb5() { if (warn_rockwell) rockwell_warning("RMB5"); clockticks6502++; putvalue(getvalue(0) & ~0x20, 0); }
-static void rmb6() { if (warn_rockwell) rockwell_warning("RMB6"); clockticks6502++; putvalue(getvalue(0) & ~0x40, 0); }
-static void rmb7() { if (warn_rockwell) rockwell_warning("RMB7"); clockticks6502++; putvalue(getvalue(0) & ~0x80, 0); }
+static void rmb(uint8_t bitmask) {
+    if (warn_rockwell) rockwell_warning("RMB");
+    uint8_t value = getvalue(0);
+    clockticks6502++;
+    putvalue(value & ~bitmask, 0);
+}
+
+static void rmb0() { rmb(0x01); }
+static void rmb1() { rmb(0x02); }
+static void rmb2() { rmb(0x04); }
+static void rmb3() { rmb(0x08); }
+static void rmb4() { rmb(0x10); }
+static void rmb5() { rmb(0x20); }
+static void rmb6() { rmb(0x40); }
+static void rmb7() { rmb(0x80); }
