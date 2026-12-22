@@ -304,9 +304,9 @@ wait:
     ldy #>binfile_c02
     bra write
 
-:   lda #binfile_len
-    ldx #<binfile
-    ldy #>binfile
+:   lda #binfile_c816_len
+    ldx #<binfile_c816
+    ldy #>binfile_c816
 
 write:
     jsr write_bin_file
@@ -614,10 +614,8 @@ prnib:
 .endproc
 
 .data
-binfile: .byte "@:TIMINGS.BIN,S,W"
-binfile_len = * - binfile
-; binfile_c816_emu: .byte "@:TIMINGS_C816_EMU.BIN,S.W"
-; binfile_c816_emu_len = * - binfile_c816_emu
+binfile_c816: .byte "@:TIMINGS_C816.BIN,S,W"
+binfile_c816_len = * - binfile_c816
 binfile_c02: .byte "@:TIMINGS_C02.BIN,S,W"
 binfile_c02_len = * - binfile_c02
 

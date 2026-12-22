@@ -58,6 +58,14 @@ build-bincompare: build/bincompare
 bincompare: build/bincompare $(PRG)
 	@./build/bincompare $(ARGS)
 
+.PHONY: bincompare-c816
+bincompare-c816: bincompare
+
+.PHONY: bincompare-c02
+bincompare-c02:
+	@./build/bincompare -c02 $(ARGS)
+
+
 .PHONY: debug-bincompare
 debug-bincompare: build/bincompare
 	gdb $(shell [[ $$TERM == dumb ]] || echo -n '-tui') $<
