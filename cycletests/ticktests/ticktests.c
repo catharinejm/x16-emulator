@@ -10,6 +10,7 @@
 #include <sys/stat.h>
 #include <libgen.h>
 #include <string.h>
+#include <stdbit.h>
 // #include <unistd.h>
 // can't include unistd.h bc it defines brk(), and so does fake6502.c
 extern int close(int fd);
@@ -759,6 +760,7 @@ struct grouped_results {
     struct mem_access *ticks;
     int cycles;
     enum PENALTYFLAGS all_penalties;
+    enum PENALTYFLAGS relevant_penalties;
     struct grouped_results *next;
 };
 
@@ -841,6 +843,7 @@ static struct grouped_results *collect_batch_results(struct addrmode_test *batch
         g->cycles = t->cycles;
 
         g->all_penalties = batch->penalties;
+        g->relevant_penalties = batch->penalties;
         // fold new group into existing list. merge_groups folds read/write ticks
         results = merge_groups(results, g);
 
@@ -913,6 +916,7 @@ static struct grouped_results *merge_groups(struct grouped_results *lhs, struct 
             l->num_opcodes = merge_opcodes(&l->opcodes, l->num_opcodes, r->opcodes, r->num_opcodes);
             merge_result_ticks(l->ticks, r->ticks, l->cycles);
             l->all_penalties |= r->all_penalties;
+            l->relevant_penalties &= r->relevant_penalties;
 
             struct grouped_results *lnext = l->next;
 
@@ -969,6 +973,31 @@ static bool abso_no_jmp(uint8_t opcode, bool is65c816) {
     return get_addrmode(opcode, is65c816) == abso && !is_jump_or_branch(opcode, is65c816);
 }
 
+static char const *penalty_set_string(int penalties) {
+    static char str[128] = "";
+    memset(str, 0, sizeof(str));
+    size_t len = 0;
+
+    if (penalties & PF_INDEXPAGE) {
+        penalties &= ~PF_INDEXPAGE;
+        len += snprintf(str+len, sizeof(str)-len, "INDEXPAGE%s", penalties ? ", " : "");
+    }
+    if (penalties & PF_DPALIGN) {
+        penalties &= ~PF_DPALIGN;
+        len += snprintf(str+len, sizeof(str)-len, "DPALIGN%s", penalties ? ", " : "");
+    }
+    if (penalties & PF_BCD) {
+        penalties &= ~PF_BCD;
+        len += snprintf(str+len, sizeof(str)-len, "BCD");
+    }
+    assert(len < sizeof(str));
+    return str;
+}
+
+static inline uint32_t penalty_count(enum PENALTYFLAGS penalties) {
+    return stdc_count_ones((uint32_t)penalties);
+}
+
 static void print_grouped_results(struct grouped_results *results, char const *funcname, struct common_test_attrs *attrs, bool is65c816) {
     logln("================================================================================");
     if (!results) {
@@ -986,10 +1015,32 @@ static void print_grouped_results(struct grouped_results *results, char const *f
             if (i+1 < results->num_opcodes) log(", ");
         }
         logln(")");
-        logln("%s PIX=%d PDP=%d PBCD=%d", attrs_str(attrs),
-              (results->all_penalties & PF_INDEXPAGE) != 0,
-              (results->all_penalties & PF_DPALIGN) != 0,
-              (results->all_penalties & PF_BCD) != 0);
+        log("%s /// ", attrs_str(attrs));
+        // special case branches because there's no penalty flags for them
+        if (get_addrmode(alphabetical_opcodes[0], is65c816) == rel || get_addrmode(alphabetical_opcodes[0], is65c816) == zprel) {
+            if (strstr(funcname, "nottaken"))
+                log("No penalties");
+            else if (strstr(funcname, "taken"))
+                log("1 relevant penalty: TAKEN");
+            else
+                log("2 relevant penalties: TAKEN, CROSSPAGE");
+        }
+        else if (results->all_penalties == PF_NONE)
+            log("No penalties");
+        else {
+            uint32_t relevant_count = stdc_count_ones((uint32_t)results->relevant_penalties);
+            if (relevant_count == 0)
+                log("No relevant penalties");
+            else
+                log("%u relevant penalt%s: %s", relevant_count,
+                    relevant_count > 1 ? "ies" : "y",
+                    penalty_set_string(results->relevant_penalties));
+            enum PENALTYFLAGS irrelevant = results->all_penalties & ~results->relevant_penalties;
+            if (irrelevant) {
+                log("  [%s had no effect]", penalty_set_string(irrelevant));
+            }
+        }
+        logln("");
         uint8_t opcode = results->opcodes[0];
         uint32_t data_addr = 0;
         int data_addr_bytes = 0;
