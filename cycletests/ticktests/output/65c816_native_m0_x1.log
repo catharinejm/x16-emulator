@@ -662,7 +662,7 @@ relative_taken (bcc, bcs, beq, bmi, bne, bpl, bra, bvc, bvs)
 	3: IO
 
 relative_taken (brl)
-65816 E=0 M=0 X=1 /// No penalties
+65816 E=0 M=0 X=1 /// 1 relevant penalty: TAKEN
 	1: READ  OPCODE (PC)
 	2: READ  OFFSET L (PC+1)
 	3: READ  OFFSET H (PC+2)

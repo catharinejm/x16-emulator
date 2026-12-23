@@ -1040,10 +1040,12 @@ static void print_grouped_results(struct grouped_results *results, struct common
     }
     char const **mnemonics = is65c816 ? mnemonics_c816 : mnemonics_c02;
     while (results) {
-        log("%s (", funcname);
+        uint8_t opcode = results->opcodes[0];
         uint8_t alphabetical_opcodes[256] = {};
         memcpy(alphabetical_opcodes, results->opcodes, results->num_opcodes);
         qsort_r(alphabetical_opcodes, results->num_opcodes, 1, compare_opcode, mnemonics);
+
+        log("%s (", funcname);
         for (size_t i = 0; i < results->num_opcodes; i++) {
             uint8_t opcode = alphabetical_opcodes[i];
             log("%.*s", is_rockwell(opcode, is65c816) ? 4 : 3, mnemonics[opcode]);
@@ -1052,7 +1054,7 @@ static void print_grouped_results(struct grouped_results *results, struct common
         logln(")");
         log("%s /// ", attrs_str(attrs));
         // special case branches because there's no penalty flags for them
-        if (get_addrmode(alphabetical_opcodes[0], is65c816) == rel || get_addrmode(alphabetical_opcodes[0], is65c816) == zprel) {
+        if (is_branch(opcode, is65c816)) {
             if (strstr(funcname, "nottaken"))
                 log("No penalties");
             else if (strstr(funcname, "taken"))
@@ -1076,7 +1078,6 @@ static void print_grouped_results(struct grouped_results *results, struct common
             }
         }
         logln("");
-        uint8_t opcode = results->opcodes[0];
         uint32_t data_addr = 0;
         int data_addr_bytes = 0;
         for (int i = 0; i < results->cycles; i++) {
