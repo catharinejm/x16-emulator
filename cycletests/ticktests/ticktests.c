@@ -427,10 +427,19 @@ __attribute__((noreturn)) static void print_mismatch_and_exit(struct instruction
     exit(1);
 }
 
-static bool has_same_cycle_layout(struct instruction_test *lhs, struct instruction_test *rhs) {
-    if (lhs->cycles != rhs->cycles) return false;
-    for (int i = 0; i < lhs->cycles; i++) {
-        if (lhs->ticks[i].acctype != rhs->ticks[i].acctype) return false;
+enum CYCLE_MATCH {
+    MATCH_EXACT,
+    MATCH_FOLD_RW,
+};
+
+static bool has_same_cycle_layout(struct mem_access *lhs_ticks, int lhs_cycles, struct mem_access *rhs_ticks, int rhs_cycles, enum CYCLE_MATCH match) {
+    if (lhs_cycles != rhs_cycles) return false;
+    for (int i = 0; i < lhs_cycles; i++) {
+        struct mem_access *lhs = lhs_ticks + i;
+        struct mem_access *rhs = rhs_ticks + i;
+        if (match == MATCH_EXACT && lhs->acctype != rhs->acctype) return false;
+        else if (lhs->acctype != rhs->acctype && (lhs->acctype == ACC_NONE || rhs->acctype == ACC_NONE)) return false;
+        // fold mismatched read/write
     }
     return true;
 }
@@ -653,7 +662,9 @@ static void run_batch(struct addrmode_test *batch) {
         };
         step_test();
 
-        if (batch->results[opcode].valid && !has_same_cycle_layout(&batch->results[opcode], &current_test)) {
+        if (batch->results[opcode].valid &&
+            !has_same_cycle_layout(batch->results[opcode].ticks, batch->results[opcode].cycles,
+                                   current_test.ticks, current_test.cycles, MATCH_EXACT)) {
             print_mismatch_and_exit(&batch->results[opcode]);
         }
         batch->results[opcode] = current_test;
@@ -786,16 +797,6 @@ struct grouped_results {
     struct grouped_results *next;
 };
 
-static bool result_ticks_match(struct mem_access *lhs, int lhs_cycles, struct mem_access *rhs, int rhs_cycles) {
-    if (lhs_cycles != rhs_cycles) return false;
-    else for (int i = 0; i < lhs_cycles; i++) {
-        // fold mismatched read/write
-        if (lhs[i].acctype != rhs[i].acctype && (lhs[i].acctype == ACC_NONE || rhs[i].acctype == ACC_NONE)) return false;
-    }
-
-    return true;
-}
-
 static int partition_opcodes(struct addrmode_test *batch, int comparator_opcode, uint8_t *opcodes, int num_opcodes) {
     int num_matches = 0;
     struct instruction_test *comparator = &batch->results[comparator_opcode];
@@ -804,8 +805,8 @@ static int partition_opcodes(struct addrmode_test *batch, int comparator_opcode,
         if (num_matches == tail) break;
         uint8_t opcode = opcodes[num_matches];
         struct instruction_test *t = &batch->results[opcode];
-        // has_same_cycle_layout requires exact match- we fold mismatches read/write pairs later on
-        if (has_same_cycle_layout(comparator, t)) num_matches++;
+        // we fold mismatched read/write pairs later on
+        if (has_same_cycle_layout(comparator->ticks, comparator->cycles, t->ticks, t->cycles, MATCH_EXACT)) num_matches++;
         else {
             uint8_t tailopcode = opcodes[tail-1];
             opcodes[tail-1] = opcode;
@@ -929,8 +930,7 @@ static struct grouped_results *merge_groups(struct grouped_results *lhs, struct 
     struct grouped_results *r = rhs;
     struct grouped_results *rprev = NULL;
     while (l && r) {
-        // result_ticks_match considers READ and WRITE to be a match. only IO (ACC_NONE) doesn't match with an access
-        if (result_ticks_match(l->ticks, l->cycles, r->ticks, r->cycles)) {
+        if (has_same_cycle_layout(l->ticks, l->cycles, r->ticks, r->cycles, MATCH_FOLD_RW)) {
             l->num_opcodes = merge_opcodes(&l->opcodes, l->num_opcodes, r->opcodes, r->num_opcodes);
             merge_result_ticks(l->ticks, r->ticks, l->cycles);
             l->all_penalties |= r->all_penalties;
