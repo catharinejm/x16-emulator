@@ -718,7 +718,7 @@ bbr_src:
 .endproc
 
 .code
-.res $d8
+.res $d0
 .proc test_page_cross_branches
     cli
     nop

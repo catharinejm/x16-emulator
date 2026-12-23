@@ -4,12 +4,12 @@
 
 .export start
 
-;; TODO test interrupt timings (except abort I guess...)
 
 .zeropage
 PTR: .addr 0
 PBANK: .byte 0
 VIAIER: .byte 0
+VIAACR: .byte 0
 PC: .addr 0
 SKIP: .byte 0
 DOBRK: .byte 0
@@ -95,6 +95,7 @@ TK_65816_EMU = 2
 
     ;; set VIA Timer 1 and 2 to free run, no pb6/7
     lda VIA::acr
+    sta VIAACR
     lda #%1110_0000
     trb VIA::acr
 
@@ -140,27 +141,6 @@ TK_65816_EMU = 2
     sta (PTR),y
     dey
     bpl :-
-
-    ; lda Vect::incop
-    ; sta COP_BACKUP
-    ; lda Vect::incop+1
-    ; sta COP_BACKUP+1
-
-    ; lda #<coph_native
-    ; sta Vect::incop
-    ; lda #>coph_native
-    ; sta Vect::incop+1
-
-    ; lda Vect::iecop
-    ; sta COP_BACKUP_EMU
-    ; lda Vect::iecop+1
-    ; sta COP_BACKUP_EMU+1
-
-    ;; not really native, just rti
-    ; lda #<coph_native
-    ; sta Vect::iecop
-    ; lda #>coph_native
-    ; sta Vect::iecop+1
 
     ;; setup a timer that will fire right after the interrupt handler
     ;; returns, so each instruction will be immediately followed by
@@ -230,8 +210,8 @@ test_65C02: ;; or emulation
     inc SKIP
     jsr test_8bit
 
-    lda TEST_KIND
     ldx #TK_65C02_LEN - HEADER
+    lda TEST_KIND
     cmp #TK_65C02
     beq :+
     ldx #TK_65816_EMU_LEN - HEADER
@@ -264,11 +244,6 @@ zprestore:
     lda BRK_BACKUP+1
     sta Vect::inbrk+1
 
-    ; lda COP_BACKUP
-    ; sta Vect::incop
-    ; lda COP_BACKUP+1
-    ; sta Vect::incop+1
-
     lda $fffe
     sta PTR
     lda $ffff
@@ -278,6 +253,9 @@ zprestore:
     sta (PTR),y
     dey
     bpl :-
+
+    lda VIAACR
+    sta VIA::acr ;; restore ACR
 
     lda #$7f
     sta VIA::ifr ;; clear any leftover interrupt flags
