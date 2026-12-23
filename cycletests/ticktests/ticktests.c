@@ -335,7 +335,6 @@ static void init_mem(uint16_t test_target, bool is65c816) {
 }
 
 static uint16_t lookup_sym(char const *sym, bool is65c816) {
-    // static struct { char *sym; size_t len; uint16_t addr; } cache[256] = {};
     if (symfile_c816.size == 0)
         symfile_c816 = load_file("./asm/build/ticktests_c816.prg.sym");
     if (symfile_c02.size == 0)
@@ -395,7 +394,7 @@ static void print_ticks(struct instruction_test *test) {
 
 __attribute__((unused))
 static void print_instruction_test(struct instruction_test *test) {
-    static char line[16] = "";
+    static char line[32] = "";
     if (test->valid) {
         if (test->is65c816)
             logln("65816 E=%hhu M=%d X=%d", test->e, test->m, test->x);
@@ -566,7 +565,6 @@ static inline bool is_sridy(uint8_t opcode, bool is65c816) {
 static inline bool is_any_absolute(uint8_t opcode, bool is65c816) {
     void *addrmode = get_addrmode(opcode, is65c816);
     bool res = addrmode == abso || addrmode == absx || addrmode == absy || addrmode == ainx || addrmode == ind || addrmode == aindl;
-    // if (opcode == 0xDC) logln("is_any_absolute(0xDC, is65c816=%d) == %d", is65c816, res)
     return res;
 }
 
@@ -639,7 +637,7 @@ static void run_batch(struct addrmode_test *batch) {
     }
     clockticks6502 = 0;
     while (regs.pc != ENDTEST_PC) {
-      if (clockticks6502 > 1000)
+        if (clockticks6502 > 1000)
             fail("runaway test? ran more than 1000 cycles: PC=%04hX, funcname=%s, %s", regs.pc, batch->funcname, attrs_str(&batch->attrs));
         current_test = (struct instruction_test){
             .valid = true,
@@ -827,11 +825,8 @@ static int compare_byte(void const *lp, void const *rp) {
 static int compare_opcode(void const *lp, void const *rp, void *mnemonicsp) {
     uint8_t l = *(uint8_t*)lp, r = *(uint8_t*)rp;
     char const **mnemonics = mnemonicsp;
-    // Ok this is a hack :/
-    size_t cmplen = 3;
-    if (mnemonics == mnemonics_c02 && (is_rockwell(l, true) || is_rockwell(r, true)))
-        cmplen++;
-    return strncmp(mnemonics[l], mnemonics[r], cmplen);
+    size_t cmplen = 4; // 4 is ok for 3-char mnemonics, but will cover 4-char rockwells too
+    return memcmp(mnemonics[l], mnemonics[r], cmplen);
 }
 
 static struct grouped_results *merge_groups(struct grouped_results *lhs, struct grouped_results *rhs);
@@ -845,7 +840,7 @@ static struct grouped_results *collect_batch_results(struct addrmode_test *batch
         if (!t->valid) continue;
         used_opcodes[test_count++] = opcode;
     }
-    // assert(test_count > 0);
+
     int opcodes_left = test_count;
     uint8_t *matches = used_opcodes;
     while (opcodes_left > 0) {
@@ -874,7 +869,6 @@ static struct grouped_results *collect_batch_results(struct addrmode_test *batch
         matches += num_matches;
         opcodes_left -= num_matches;
     }
-    // assert(results != NULL);
 
     return results;
 }
@@ -1224,48 +1218,6 @@ struct test_init_values {
     bool (*opcode_filter)(uint8_t, bool);
 };
 
-    // jsr absolute
-    // jsr absolute_jmp
-    // jsr absolute_jsr
-    // jsr absolute_rmw
-    // jsr absolute_indx_jmp
-    // jsr absolute_indx_jsr
-    // jsr absolute_ind_jml
-    // jsr absolute_ind_jmp
-    // jsr absolute_long
-    // jsr absolute_long_jml
-    // jsr absolute_long_jsl
-    // jsr absolute_long_x
-    // jsr absolute_x
-    // jsr absolute_x_rmw
-    // jsr absolute_y
-    // jsr accum
-    // jsr block_move
-    // jsr direct
-    // jsr direct_rmw
-    // jsr direct_indx
-    // jsr direct_ind
-    // jsr direct_indy
-    // jsr direct_long_indy
-    // jsr direct_long_ind
-    // jsr direct_x
-    // jsr direct_x_rmw
-    // jsr direct_y
-    // jsr immed
-    // jsr implied
-    // jsr stack_push_pull
-    // jsr stack_pea
-    // jsr stack_pei
-    // jsr stack_per
-    // jsr stack_rti
-    // jsr stack_rts
-    // jsr stack_rtl
-    // jsr stack_rel
-    // jsr stack_rel_indy
-    // jsr relative_nottaken
-    // jsr relative_taken
-    // jsr relative_cross_page
-
 static bool is_interrupt_test(uint8_t opcode, bool is65c816) {
     if (opcode == 0x00 /* brk */ || opcode == 0xCB /* wai */) return true;
     if (is65c816 && opcode == 0x02 /* cop */) return true;
@@ -1453,7 +1405,6 @@ static void create_dir_for_file(char const *path) {
     }
 
     close(dir);
-    // now we can open the full path
 }
 
 static FILE *open_log_file(char const *path) {
@@ -1482,7 +1433,7 @@ void report_missed_opcodes(bool *opcodes_tested, bool is65c816) {
         for (int i = 0; i < 256; i++) {
             if (is_undefined_nop(i, is65c816) || i == 0xDB /* STP */) continue;
             if (!opcodes_tested[i]) {
-                char line[16];
+                char line[32];
                 int32_t ea;
                 TESTPROG[0] = (uint8_t)i;
                 TESTPROG[1] = 0x0F;
@@ -1511,32 +1462,26 @@ int main() {
     }
     char const *c02_log_path = "./output/65c02.log";
 
-    if (!getenv("C02ONLY") || *getenv("C02ONLY") != '1') {
-        c816_emulation_log = open_log_file(c816_emulation_log_path);
-        if (!c816_emulation_log) failerrno("failed to open %s", c816_emulation_log_path);
-        for (uint8_t mx = 0; mx < 4; mx++) {
-            c816_native_logs[mx] = open_log_file(c816_native_log_paths[mx]);
-            if (!c816_native_logs[mx]) fail("failed to open %s", c816_native_log_paths[mx]);
-        }
-        for (size_t i = 0; i < countof(all_c816_tests); i++) {
-            // if (strcmp(all_c816_tests[i].funcname, "stack_push_pull")) continue;
-            run_c816_test(all_c816_tests[i]);
-        }
-
-        report_missed_opcodes(c816_opcodes_tested, true);
+    c816_emulation_log = open_log_file(c816_emulation_log_path);
+    if (!c816_emulation_log) failerrno("failed to open %s", c816_emulation_log_path);
+    for (uint8_t mx = 0; mx < 4; mx++) {
+        c816_native_logs[mx] = open_log_file(c816_native_log_paths[mx]);
+        if (!c816_native_logs[mx]) fail("failed to open %s", c816_native_log_paths[mx]);
+    }
+    for (size_t i = 0; i < countof(all_c816_tests); i++) {
+        run_c816_test(all_c816_tests[i]);
     }
 
-    if (!getenv("C816ONLY") || *getenv("C816ONLY") != '1') {
-        c02_log = open_log_file(c02_log_path);
-        if (!c02_log) fail("failed to open %s", c02_log_path);
+    report_missed_opcodes(c816_opcodes_tested, true);
 
-        for (size_t i = 0; i < countof(all_c02_tests); i++) {
-            // if (strcmp(all_c02_tests[i].funcname, "direct_rmw")) continue;
-            run_c02_test(all_c02_tests[i]);
-        }
+    c02_log = open_log_file(c02_log_path);
+    if (!c02_log) fail("failed to open %s", c02_log_path);
 
-        report_missed_opcodes(c02_opcodes_tested, false);
+    for (size_t i = 0; i < countof(all_c02_tests); i++) {
+        run_c02_test(all_c02_tests[i]);
     }
+
+    report_missed_opcodes(c02_opcodes_tested, false);
 
     return 0;
 }
