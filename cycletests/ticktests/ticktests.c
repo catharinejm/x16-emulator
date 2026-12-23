@@ -477,9 +477,13 @@ static inline bool is_jsr(uint8_t opcode, bool is65c816) {
 }
 
 static inline bool is_indirect_jmp_or_jsr(uint8_t opcode, bool is65c816) {
-    if (opcode == 0x6C) return true;
-    if (is65c816 && (opcode == 0x7C || opcode == 0xDC || opcode == 0xFC)) return true;
+    if (opcode == 0x6C || opcode == 0x7C) return true;
+    if (is65c816 && (opcode == 0xDC || opcode == 0xFC)) return true;
     return false;
+}
+
+static inline bool is_jmp_or_jsr(uint8_t opcode, bool is65c816) {
+    return is_jmp(opcode, is65c816) || is_jsr(opcode, is65c816);
 }
 
 static inline bool is_jump_or_branch(uint8_t opcode, bool is65c816) {
@@ -490,6 +494,14 @@ static inline bool is_return(uint8_t opcode, bool is65c816) {
     if (opcode == 0x60 /* rts */ || opcode == 0x40 /* rti */) return true;
     if (is65c816 && opcode == 0x6B /* rtl */) return true;
     return false;
+}
+
+static inline bool is_rti(uint8_t opcode, bool is65c816) {
+    return opcode == 0x40;
+}
+
+static inline bool is_rtl(uint8_t opcode, bool is65c816) {
+    return is65c816 && opcode == 0x6B;
 }
 
 static inline bool is_software_interrupt(uint8_t opcode, bool is65c816) {
@@ -1025,7 +1037,7 @@ static inline int push_count(uint8_t opcode, struct common_test_attrs *attrs) {
             return 3;
         return 2;
     } else if (is_software_interrupt(opcode, attrs->is65c816)) {
-        return 3 + attrs->is65c816;
+        return 3 + !attrs->e;
     }
     return 0;
 }
@@ -1131,7 +1143,9 @@ static void print_grouped_results(struct grouped_results *results, struct common
                 if (addroff == 0)
                     logln("READ  OPCODE (PC)");
                 else if (addroff == 1 || addroff == 2) {
-                    if (is_any_absolute(opcode, is65c816) || is_any_absolute_long(opcode, is65c816))
+                    if (is_jmp_or_jsr(opcode, is65c816) && !is_indirect_jmp_or_jsr(opcode, is65c816))
+                        logln("READ  NEW PC%c (PC+%d)", addroff == 1 ? 'L' : 'H', addroff);
+                    else if (is_any_absolute(opcode, is65c816) || is_any_absolute_long(opcode, is65c816))
                         logln("READ  AA%c (PC+%d)", addroff == 1 ? 'L' : 'H', addroff);
                     else if (is_immediate(opcode, is65c816))
                         logln("READ  ID%c (PC+%d)", addroff == 1 ? 'L' : 'H', addroff);
@@ -1151,8 +1165,10 @@ static void print_grouped_results(struct grouped_results *results, struct common
                         logln("READ  PC+%d (%04hX)", addroff, acc->address);
                 }
                 else if (addroff == 3) {
-                    if (is_any_absolute_long(opcode, is65c816))
-                        logln("READ  AAB (%04hX)", acc->address);
+                    if (is_jmp_or_jsr(opcode, is65c816) && !is_indirect_jmp_or_jsr(opcode, is65c816))
+                        logln("READ  NEW PBR (PC+3)");
+                    else if (is_any_absolute_long(opcode, is65c816))
+                        logln("READ  AAB (PC+3)");
                     else
                         logln("READ  PC+%d (%04hX)", addroff, acc->address);
                 }
@@ -1164,7 +1180,7 @@ static void print_grouped_results(struct grouped_results *results, struct common
                     else if (is_return(opcode, is65c816)) {
                         int not_rti = opcode != 0x40;
                         char *regname[] = { "P", "PCL", "PCH", "PBR" };
-                        logln("PULL  %s (%04hX)", regname[pullcnt + not_rti - 1], acc->address);
+                        logln("PULL  NEW %s (%04hX)", regname[pullcnt + not_rti - 1], acc->address);
                     }
                     else
                         logln("PULL  (%04hX)", acc->address);
@@ -1291,9 +1307,9 @@ struct test_init_values all_c816_tests[] = {
     { "stack_pea", PF_NONE, is_immediate },
     { "stack_pei", PF_DPALIGN, is_any_dp },
     { "stack_per", PF_NONE, is_any_rel },
-    { "stack_rti", PF_NONE, is_implied },
-    { "stack_rts", PF_NONE, NULL },
-    { "stack_rtl", PF_NONE, is_implied },
+    { "stack_rti", PF_NONE, is_rti },
+    { "stack_rts", PF_NONE, is_return },
+    { "stack_rtl", PF_NONE, is_rtl },
     { "stack_rel", PF_NONE, is_any_stack_rel },
     { "stack_rel_indy", PF_NONE, is_any_stack_rel },
     { "relative_nottaken", PF_NONE, is_any_rel },
@@ -1324,8 +1340,8 @@ static struct test_init_values all_c02_tests[] = {
     { "implied", PF_NONE, is_implied },
     { "interrupts", PF_NONE, is_interrupt_test },
     { "stack_push_pull", PF_NONE, is_push_pull },
-    { "stack_rti", PF_NONE, is_implied },
-    { "stack_rts", PF_NONE, NULL },
+    { "stack_rti", PF_NONE, is_rti },
+    { "stack_rts", PF_NONE, is_return },
     { "relative_nottaken", PF_NONE, is_any_rel },
     { "relative_taken", PF_NONE, is_any_rel },
     { "relative_cross_page", PF_NONE, is_any_rel },
@@ -1485,22 +1501,6 @@ void report_missed_opcodes(bool *opcodes_tested, bool is65c816) {
 }
 
 int main() {
-    // for (int i = 0; i < 256; i++) {
-    //     if (optable_c816[i] != pla) continue;
-    //     char line[16];
-    //     int32_t ea;
-    //     TESTPROG[0] = (uint8_t)i;
-    //     TESTPROG[1] = 0x0F;
-    //     TESTPROG[2] = 0xF0;
-    //     TESTPROG[3] = 0xAA;
-    //     regs.is65c816 = true;
-    //     disasm(0, 0, TESTPROG, line, sizeof(line)-1, 0, 0x30, &ea);
-    //     size_t len = strnlen(line, sizeof(line)-1);
-    //     while (len && line[len-1] == ' ') len--;
-    //     logln("%02X - %-15.*s - is_push? %d, is_pull? %d, is_implied? %d", i, (int)len, line, is_push(i, true), is_pull(i, true), is_implied(i, true));
-    // }
-    // exit(0);
-
     warn_rockwell = false;
 
     char const *c816_emulation_log_path = "./output/65c816_emulation.log";
