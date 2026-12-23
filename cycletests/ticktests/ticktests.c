@@ -1030,8 +1030,10 @@ static inline int push_count(uint8_t opcode, struct common_test_attrs *attrs) {
     return 0;
 }
 
-static void print_grouped_results(struct grouped_results *results, char const *funcname, struct common_test_attrs *attrs, bool is65c816) {
-    // bool is65c816 = attrs->is65c816;
+static void print_grouped_results(struct grouped_results *results, struct common_test_attrs *attrs) {
+    bool is65c816 = attrs->is65c816;
+    char const *funcname = attrs->funcname;
+
     logln("================================================================================");
     if (!results) {
         logln("No results for %s", funcname);
@@ -1364,14 +1366,14 @@ static void run_c816_test(struct test_init_values init) {
         record_opcodes_tested(emu_results, c816_opcodes_tested);
 
         bindoutput(c816_emulation_log);
-        print_grouped_results(emu_results, init.funcname, &batch.emulation.attrs, true);
+        print_grouped_results(emu_results, &batch.emulation.attrs);
     }
     for (uint8_t mx = 0; mx < 4; mx++) {
         __attribute__((cleanup(cleanup_results)))
             struct grouped_results *results = collect_results(&batch.native[mx]);
         record_opcodes_tested(results, c816_opcodes_tested);
         bindoutput(c816_native_logs[mx]);
-        print_grouped_results(results, init.funcname, &batch.native[mx].attrs, true);
+        print_grouped_results(results, &batch.native[mx].attrs);
     }
 }
 
@@ -1398,7 +1400,7 @@ static void run_c02_test(struct test_init_values init) {
     record_opcodes_tested(results, c02_opcodes_tested);
 
     bindoutput(c02_log);
-    print_grouped_results(results, init.funcname, &c02_tests.attrs, false);
+    print_grouped_results(results, &c02_tests.attrs);
 }
 
 static void create_dir_for_file(char const *path) {
