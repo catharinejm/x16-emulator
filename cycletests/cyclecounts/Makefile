@@ -62,7 +62,7 @@ bincompare: build/bincompare $(PRG)
 bincompare-c816: bincompare
 
 .PHONY: bincompare-c02
-bincompare-c02:
+bincompare-c02: build/bincompare $(PRG)
 	@./build/bincompare -c02 $(ARGS)
 
 
