@@ -486,6 +486,18 @@ static inline bool is_jump_or_branch(uint8_t opcode, bool is65c816) {
     return is_branch(opcode, is65c816) || is_jmp(opcode, is65c816) || is_jsr(opcode, is65c816);
 }
 
+static inline bool is_return(uint8_t opcode, bool is65c816) {
+    if (opcode == 0x60 /* rts */ || opcode == 0x40 /* rti */) return true;
+    if (is65c816 && opcode == 0x6B /* rtl */) return true;
+    return false;
+}
+
+static inline bool is_software_interrupt(uint8_t opcode, bool is65c816) {
+    if (opcode == 0x00 /* brk */) return true;
+    if (is65c816 && opcode == 0x02 /* cop */) return true;
+    return false;
+}
+
 static void *get_addrmode(uint8_t opcode, bool is65c816) {
     void (**addrtable)() = is65c816 ? addrtable_c816 : addrtable_c02;
     return addrtable[opcode];
@@ -998,7 +1010,28 @@ static inline uint32_t penalty_count(enum PENALTYFLAGS penalties) {
     return stdc_count_ones((uint32_t)penalties);
 }
 
+static inline int push_count(uint8_t opcode, struct common_test_attrs *attrs) {
+    if (is_push(opcode, attrs->is65c816)) {
+        if (opcode == 0x48 /* pha */)
+            return 1 + !attrs->m;
+        if (opcode == 0xDA /* phx */ || opcode == 0x5A /* phy */)
+            return 1 + !attrs->x;
+        if (opcode == 0x08 /* php */ || opcode == 0x8B /* phb */ || opcode == 0x4B /* phk */)
+            return 1;
+        if (opcode == 0x0B /* phd */)
+            return 2;
+    } else if (is_jsr(opcode, attrs->is65c816)) {
+        if (opcode == 0x22 /* jsl */)
+            return 3;
+        return 2;
+    } else if (is_software_interrupt(opcode, attrs->is65c816)) {
+        return 3 + attrs->is65c816;
+    }
+    return 0;
+}
+
 static void print_grouped_results(struct grouped_results *results, char const *funcname, struct common_test_attrs *attrs, bool is65c816) {
+    // bool is65c816 = attrs->is65c816;
     logln("================================================================================");
     if (!results) {
         logln("No results for %s", funcname);
@@ -1063,6 +1096,8 @@ static void print_grouped_results(struct grouped_results *results, char const *f
         }
 
         int dpind_start = -1;
+        int pullcnt = 0;
+        int pushrem = push_count(opcode, attrs);
         for (int i = 0; i < results->cycles; i++) {
             struct mem_access *acc = &results->ticks[i];
             log("\t%u: ", acc->tick);
@@ -1118,8 +1153,19 @@ static void print_grouped_results(struct grouped_results *results, char const *f
                     else
                         logln("READ  PC+%d (%04hX)", addroff, acc->address);
                 }
-                else if (acc->address < 0x200 && acc->address >= 0x100 && !is_any_stack_rel(opcode, is65c816))
-                    logln("PULL  (%04hX)", acc->address);
+                else if (acc->address < 0x200 && acc->address >= 0x100 && !is_any_stack_rel(opcode, is65c816)) {
+                    pullcnt++;
+                    if (is_pull(opcode, is65c816)) {
+                        logln("PULL  REG %c (%04hX)", pullcnt == 1 ? 'L' : 'H', acc->address);
+                    }
+                    else if (is_return(opcode, is65c816)) {
+                        int not_rti = opcode != 0x40;
+                        char *regname[] = { "P", "PCL", "PCH", "PBR" };
+                        logln("PULL  %s (%04hX)", regname[pullcnt + not_rti - 1], acc->address);
+                    }
+                    else
+                        logln("PULL  (%04hX)", acc->address);
+                }
                 else if (data)
                     logln("READ  %s (%04hX)", data, acc->address);
                 else if (acc->address >= 0xffe0)
@@ -1128,8 +1174,18 @@ static void print_grouped_results(struct grouped_results *results, char const *f
                     logln("READ  %04hX !!CAN'T DETERMINE", acc->address);
             }
             else if (acc->acctype == ACC_WRITE) {
-                if (acc->address < 0x200 && acc->address >= 0x100 && !is_any_stack_rel(opcode, is65c816))
-                    logln("PUSH  (%04hX)", acc->address);
+                if (acc->address < 0x200 && acc->address >= 0x100 && !is_any_stack_rel(opcode, is65c816)) {
+                    pushrem--;
+                    if (is_push(opcode, is65c816)) {
+                        logln("PUSH  REG %c (%04hX)", pushrem == 0 ? 'L' : 'H', acc->address);
+                    }
+                    else if (is_jsr(opcode, is65c816) || is_software_interrupt(opcode, is65c816)) {
+                        int not_irq = !is_software_interrupt(opcode, is65c816);
+                        char *regname[] = { "P", "PCL", "PCH", "PBR" };
+                        logln("PUSH  %s (%04hX)", regname[pushrem + not_irq], acc->address);
+                    } else
+                        logln("PUSH  (%04hX)", acc->address);
+                }
                 else if (data)
                     logln("WRITE %s (%04hX)", data, acc->address);
                 else
