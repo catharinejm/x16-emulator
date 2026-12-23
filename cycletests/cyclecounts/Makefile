@@ -19,6 +19,7 @@ build/%.o: src/%.s $(INCLUDES)
 
 $(PRG): $(OBJECTS) $(DEPS)
 	ld65 -Ln $@.sym -m $@.map -C mem.cfg -o $@ $(filter %.o,$^)
+	@./md5.sh $@
 
 .PHONY: build
 build: $(PRG)

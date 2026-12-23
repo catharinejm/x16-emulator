@@ -4,6 +4,8 @@
 
 .export start
 
+.segment "MD5SUM"
+__MD5SUM_LOAD__:
 
 .zeropage
 PTR: .addr 0
@@ -46,6 +48,7 @@ STARTPBANK: .byte 0
 
 HEADER:
 X16_SIG: .res 16
+MD5SUM: .res 16
 TOTAL_LEN: .res 3 ;; total length of the file
 TK_65C02_LEN: .res 3
 TK_65816_NATIVE_LEN: .res 3
@@ -69,10 +72,12 @@ TK_65816_EMU = 2
     lda #1
     sta $00 ;; start in ram bank 1
 
-    ;; copy X16 sig and git rev into header
+    ;; copy X16 sig and MD5SUM into header
     ldx #$0f
 :   lda $c000, X ;; we're in ROM 0 already
     sta X16_SIG, X
+    lda __MD5SUM_LOAD__, X
+    sta MD5SUM, X
     dex
     bpl :-
 
