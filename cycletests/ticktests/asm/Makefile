@@ -1,9 +1,10 @@
-INCLUDES = $(wildcard *.inc) $(wildcard ../asminc/*.inc)
+SHARED_INCDIR = ../../asminc
+INCLUDES = $(wildcard *.inc) $(wildcard $(SHARED_INCDIR)/*.inc)
 
 PRG_C816 = build/ticktests_c816.prg
 PRG_C02 = build/ticktests_c02.prg
 
-CA65_ARGS = -I../../asminc -tnone -g --warnings-as-errors --merge-scopes --feature underline_in_numbers --feature string_escapes --feature org_per_seg --verbose
+CA65_ARGS = -I$(SHARED_INCDIR) -tnone -g --warnings-as-errors --merge-scopes --feature underline_in_numbers --feature string_escapes --feature org_per_seg --verbose
 
 LD65_ARGS = -Ln $@.sym -m $@.map -C mem.cfg
 
