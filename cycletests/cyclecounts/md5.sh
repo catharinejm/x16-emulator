@@ -13,6 +13,6 @@ MD5SUMFILE="${PRGFILE}.md5"
 
 echo "=== appending md5 to $PRGFILE..."
 
-echo -en $(md5sum -b "$PRGFILE" | cut -d' ' -f1 | head -c+32 | sed 's/../\\x&/g') > "$MD5SUMFILE"
+echo -en $(md5sum -b "$PRGFILE" | cut -d' ' -f1 | sed 's/../\\x&/g') > "$MD5SUMFILE"
 cat "$PRGFILE" "$MD5SUMFILE" > "${PRGFILE}.concat"
 mv "${PRGFILE}.concat" "$PRGFILE"
