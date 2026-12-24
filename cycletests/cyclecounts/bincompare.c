@@ -290,8 +290,9 @@ int main(int argc, char **argv) {
     fixup_path(hwfile, sizeof(hwfile));
     fixup_path(emufile, sizeof(emufile));
     fixup_path(prgfile, sizeof(prgfile));
-    if (strlen(prgfile) + 4 >= sizeof(symfile)) fail("path too long: %s.sym", prgfile);
-    snprintf(symfile, sizeof(symfile), "%.250s.sym", prgfile);
+	size_t max_sym_len = sizeof(prgfile) - strlen(".sym") - 1;
+    if (max_sym_len >= sizeof(symfile)) fail("path too long: %s.sym", prgfile);
+    snprintf(symfile, sizeof(symfile), "%.*s.sym", (int)max_sym_len, prgfile);
 
     maybe_append_timings_file(hwfile, sizeof(hwfile));
     maybe_append_timings_file(emufile, sizeof(hwfile));
