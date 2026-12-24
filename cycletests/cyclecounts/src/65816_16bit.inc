@@ -4,16 +4,16 @@
     xce
     sep #$30
 
-    stz ZPPTR
+    stz z:ZPPTR
     lda #>ABSADDR
-    sta ZPPTR+1
-    stz ZPPTR+2
+    sta z:ZPPTR+1
+    stz z:ZPPTR+2
 
     lda #<(ABSADDR-1)
-    sta ZPPTR_OFF
+    sta z:ZPPTR_OFF
     lda #>(ABSADDR-1)
-    sta ZPPTR_OFF+1
-    stz ZPPTR_OFF+2
+    sta z:ZPPTR_OFF+1
+    stz z:ZPPTR_OFF+2
 
     ;; run every instruction to check for mismatch log
     ;; 16-bit M and X
@@ -47,8 +47,8 @@
     adc (ZPPTR, x)
     adc (ZPPTR), y
     adc (ZPPTR_OFF), y ;; page cross
-    adc ZPPTR
-    adc ZPPTR, x
+    adc z:ZPPTR
+    adc z:ZPPTR, x
 
     sed ;; bcd on
     adc a:ABSADDR
@@ -60,8 +60,8 @@
     adc (ZPPTR, x)
     adc (ZPPTR), y
     adc (ZPPTR_OFF), y ;; page cross
-    adc ZPPTR
-    adc ZPPTR, x
+    adc z:ZPPTR
+    adc z:ZPPTR, x
     cld ;; bcd off
 
     and a:ABSADDR
@@ -73,18 +73,18 @@
     and (ZPPTR, x)
     and (ZPPTR), y
     and (ZPPTR_OFF), y ;; page cross
-    and ZPPTR
-    and ZPPTR, x
+    and z:ZPPTR
+    and z:ZPPTR, x
 
     asl a:ABSADDR
     asl a:ABSADDR, x ;; no page cross
     asl a:ABSADDR-1, x ;; page cross
     asl
-    asl ZPWRT
-    asl ZPWRT, x
+    asl z:ZPWRT
+    asl z:ZPWRT, x
 
     bit a:ABSADDR
-    bit ZPPTR
+    bit z:ZPPTR
 
     cmp a:ABSADDR
     cmp a:ABSADDR, x ;; no page cross
@@ -95,22 +95,22 @@
     cmp (ZPPTR, x)
     cmp (ZPPTR), y
     cmp (ZPPTR_OFF), y ;; page cross
-    cmp ZPPTR
-    cmp ZPPTR, x
+    cmp z:ZPPTR
+    cmp z:ZPPTR, x
 
     cpx a:ABSADDR
     cpx #0
-    cpx ZPPTR
+    cpx z:ZPPTR
 
     cpy a:ABSADDR
     cpy #0
-    cpy ZPPTR
+    cpy z:ZPPTR
 
     dec a:ABSADDR
     dec a:ABSADDR, x ;; no page cross
     dec a:ABSADDR-1, x ;; page cross
-    dec ZPWRT
-    dec ZPWRT, x
+    dec z:ZPWRT
+    dec z:ZPWRT, x
 
     dex
     dey
@@ -127,14 +127,14 @@
     eor (ZPPTR, x)
     eor (ZPPTR), y
     eor (ZPPTR_OFF), y ;; page cross
-    eor ZPPTR
-    eor ZPPTR, x
+    eor z:ZPPTR
+    eor z:ZPPTR, x
 
     inc a:ABSADDR
     inc a:ABSADDR, x ;; no page cross
     inc a:ABSADDR-1, x ;; page cross
-    inc ZPWRT
-    inc ZPWRT, x
+    inc z:ZPWRT
+    inc z:ZPWRT, x
 
     lda a:ABSADDR
     lda a:ABSADDR, x ;; no page cross
@@ -145,29 +145,29 @@
     lda (ZPPTR, x)
     lda (ZPPTR), y
     lda (ZPPTR_OFF), y ;; page cross
-    lda ZPPTR
-    lda ZPPTR, x
+    lda z:ZPPTR
+    lda z:ZPPTR, x
 
     ldx a:ABSADDR
     ldx a:ABSADDR, y ;; no page cross
     ldx a:ABSADDR-1, y ;; page cross
-    ldx ZPPTR
-    ldx ZPPTR, y
+    ldx z:ZPPTR
+    ldx z:ZPPTR, y
     ldx #1
 
     ldy a:ABSADDR
     ldy a:ABSADDR, x ;; no page cross
     ldy a:ABSADDR-1, x ;; page cross
-    ldy ZPPTR
-    ldy ZPPTR, x
+    ldy z:ZPPTR
+    ldy z:ZPPTR, x
     ldy #1
 
     lsr a:ABSADDR
     lsr a:ABSADDR, x ;; no page cross
     lsr a:ABSADDR-1, x ;; page cross
     lsr
-    lsr ZPWRT
-    lsr ZPWRT, x
+    lsr z:ZPWRT
+    lsr z:ZPWRT, x
 
     ora a:ABSADDR
     ora a:ABSADDR, x ;; no page cross
@@ -178,8 +178,8 @@
     ora (ZPPTR, x)
     ora (ZPPTR), y
     ora (ZPPTR_OFF), y ;; page cross
-    ora ZPPTR
-    ora ZPPTR, x
+    ora z:ZPPTR
+    ora z:ZPPTR, x
 
     pha
     pla
@@ -188,15 +188,15 @@
     rol a:ABSADDR, x ;; no page cross
     rol a:ABSADDR-1, x ;; page cross
     rol
-    rol ZPWRT
-    rol ZPWRT, x
+    rol z:ZPWRT
+    rol z:ZPWRT, x
 
     ror a:ABSADDR
     ror a:ABSADDR, x ;; no page cross
     ror a:ABSADDR-1, x ;; page cross
     ror
-    ror ZPWRT
-    ror ZPWRT, x
+    ror z:ZPWRT
+    ror z:ZPWRT, x
 
     sbc a:ABSADDR
     sbc a:ABSADDR, x ;; no page cross
@@ -207,8 +207,8 @@
     sbc (ZPPTR, x)
     sbc (ZPPTR), y
     sbc (ZPPTR_OFF), y ;; page cross
-    sbc ZPPTR
-    sbc ZPPTR, x
+    sbc z:ZPPTR
+    sbc z:ZPPTR, x
 
     sed ;; bcd on
     sbc a:ABSADDR
@@ -220,8 +220,8 @@
     sbc (ZPPTR, x)
     sbc (ZPPTR), y
     sbc (ZPPTR_OFF), y ;; page cross
-    sbc ZPPTR
-    sbc ZPPTR, x
+    sbc z:ZPPTR
+    sbc z:ZPPTR, x
     cld ;; bcd off
 
     sta a:ABSADDR
@@ -232,16 +232,16 @@
     sta (ZPPTR-1, x)
     sta (ZPPTR), y
     sta (ZPPTR_OFF), y ;; page cross
-    sta ZPWRT
-    sta ZPWRT, x
+    sta z:ZPWRT
+    sta z:ZPWRT, x
 
     stx a:ABSADDR
-    stx ZPWRT
-    stx ZPWRT, y
+    stx z:ZPWRT
+    stx z:ZPWRT, y
 
     sty a:ABSADDR
-    sty ZPWRT
-    sty ZPWRT, x
+    sty z:ZPWRT
+    sty z:ZPWRT, x
 
     txa
     tax
@@ -340,7 +340,7 @@
     sta [ZPPTR], Y
 
     bit #$ff
-    bit ZPPTR, X
+    bit z:ZPPTR, X
     bit a:ABSADDR, X
     bit a:ABSADDR-1, X
 
@@ -350,15 +350,15 @@
     phy
     ply
 
-    stz ZPWRT
-    stz ZPWRT, x
+    stz z:ZPWRT
+    stz z:ZPWRT, x
     stz a:ABSADDR
     stz a:ABSADDR, x
     stz a:ABSADDR-1, x
 
-    trb ZPWRT
+    trb z:ZPWRT
     trb a:ABSADDR
-    tsb ZPWRT
+    tsb z:ZPWRT
     tsb a:ABSADDR
 
     txy
@@ -375,7 +375,7 @@ test_a16_i8:
     adc (ZPPTR, x)
     adc (ZPPTR), y
     adc (ZPPTR_OFF), y ;; page cross
-    adc ZPPTR, x
+    adc z:ZPPTR, x
 
     sed ;; bcd on
     adc a:ABSADDR, x ;; no page cross
@@ -385,7 +385,7 @@ test_a16_i8:
     adc (ZPPTR, x)
     adc (ZPPTR), y
     adc (ZPPTR_OFF), y ;; page cross
-    adc ZPPTR, x
+    adc z:ZPPTR, x
     cld ;; bcd off
 
     and a:ABSADDR, x ;; no page cross
@@ -395,11 +395,11 @@ test_a16_i8:
     and (ZPPTR, x)
     and (ZPPTR), y
     and (ZPPTR_OFF), y ;; page cross
-    and ZPPTR, x
+    and z:ZPPTR, x
 
     asl a:ABSADDR, x ;; no page cross
     asl a:ABSADDR-1, x ;; page cross
-    asl ZPWRT, x
+    asl z:ZPWRT, x
 
     cmp a:ABSADDR, x ;; no page cross
     cmp a:ABSADDR-1, x ;; page cross
@@ -408,11 +408,11 @@ test_a16_i8:
     cmp (ZPPTR, x)
     cmp (ZPPTR), y
     cmp (ZPPTR_OFF), y ;; page cross
-    cmp ZPPTR, x
+    cmp z:ZPPTR, x
 
     dec a:ABSADDR, x ;; no page cross
     dec a:ABSADDR-1, x ;; page cross
-    dec ZPWRT, x
+    dec z:ZPWRT, x
 
     eor a:ABSADDR, x ;; no page cross
     eor a:ABSADDR-1, x ;; page cross
@@ -421,11 +421,11 @@ test_a16_i8:
     eor (ZPPTR, x)
     eor (ZPPTR), y
     eor (ZPPTR_OFF), y ;; page cross
-    eor ZPPTR, x
+    eor z:ZPPTR, x
 
     inc a:ABSADDR, x ;; no page cross
     inc a:ABSADDR-1, x ;; page cross
-    inc ZPWRT, x
+    inc z:ZPWRT, x
 
     lda a:ABSADDR, x ;; no page cross
     lda a:ABSADDR-1, x ;; page cross
@@ -434,21 +434,21 @@ test_a16_i8:
     lda (ZPPTR, x)
     lda (ZPPTR), y
     lda (ZPPTR_OFF), y ;; page cross
-    lda ZPPTR, x
+    lda z:ZPPTR, x
 
     ldx a:ABSADDR, y ;; no page cross
     ldx a:ABSADDR-1, y ;; page cross
-    ldx ZPPTR, y
+    ldx z:ZPPTR, y
     ldx #1
 
     ldy a:ABSADDR, x ;; no page cross
     ldy a:ABSADDR-1, x ;; page cross
-    ldy ZPPTR, x
+    ldy z:ZPPTR, x
     ldy #1
 
     lsr a:ABSADDR, x ;; no page cross
     lsr a:ABSADDR-1, x ;; page cross
-    lsr ZPWRT, x
+    lsr z:ZPWRT, x
 
     ora a:ABSADDR, x ;; no page cross
     ora a:ABSADDR-1, x ;; page cross
@@ -457,16 +457,16 @@ test_a16_i8:
     ora (ZPPTR, x)
     ora (ZPPTR), y
     ora (ZPPTR_OFF), y ;; page cross
-    ora ZPPTR, x
+    ora z:ZPPTR, x
 
 
     rol a:ABSADDR, x ;; no page cross
     rol a:ABSADDR-1, x ;; page cross
-    rol ZPWRT, x
+    rol z:ZPWRT, x
 
     ror a:ABSADDR, x ;; no page cross
     ror a:ABSADDR-1, x ;; page cross
-    ror ZPWRT, x
+    ror z:ZPWRT, x
 
     sbc a:ABSADDR, x ;; no page cross
     sbc a:ABSADDR-1, x ;; page cross
@@ -475,7 +475,7 @@ test_a16_i8:
     sbc (ZPPTR, x)
     sbc (ZPPTR), y
     sbc (ZPPTR_OFF), y ;; page cross
-    sbc ZPPTR, x
+    sbc z:ZPPTR, x
 
     sed ;; bcd on
     sbc a:ABSADDR, x ;; no page cross
@@ -485,7 +485,7 @@ test_a16_i8:
     sbc (ZPPTR, x)
     sbc (ZPPTR), y
     sbc (ZPPTR_OFF), y ;; page cross
-    sbc ZPPTR, x
+    sbc z:ZPPTR, x
     cld ;; bcd off
 
     sta a:ABSADDR, x ;; no page cross
@@ -495,7 +495,7 @@ test_a16_i8:
     sta (ZPPTR-1, x)
     sta (ZPPTR), y
     sta (ZPPTR_OFF), y ;; page cross
-    sta ZPWRT, x
+    sta z:ZPWRT, x
 
     txa
     tax
@@ -547,11 +547,11 @@ test_a16_i8:
     sbc [ZPPTR], Y
     sta [ZPPTR], Y
 
-    bit ZPPTR, X
+    bit z:ZPPTR, X
     bit a:ABSADDR, X
     bit a:ABSADDR-1, X
 
-    stz ZPWRT, x
+    stz z:ZPWRT, x
     stz a:ABSADDR, x
     stz a:ABSADDR-1, x
 
@@ -567,7 +567,7 @@ test_a8_i16:
     adc (ZPPTR, x)
     adc (ZPPTR), y
     adc (ZPPTR_OFF), y ;; page cross
-    adc ZPPTR, x
+    adc z:ZPPTR, x
 
     sed ;; bcd on
     adc a:ABSADDR, x ;; no page cross
@@ -577,7 +577,7 @@ test_a8_i16:
     adc (ZPPTR, x)
     adc (ZPPTR), y
     adc (ZPPTR_OFF), y ;; page cross
-    adc ZPPTR, x
+    adc z:ZPPTR, x
     cld ;; bcd off
 
     and a:ABSADDR, x ;; no page cross
@@ -587,11 +587,11 @@ test_a8_i16:
     and (ZPPTR, x)
     and (ZPPTR), y
     and (ZPPTR_OFF), y ;; page cross
-    and ZPPTR, x
+    and z:ZPPTR, x
 
     asl a:ABSADDR, x ;; no page cross
     asl a:ABSADDR-1, x ;; page cross
-    asl ZPWRT, x
+    asl z:ZPWRT, x
 
     cmp a:ABSADDR, x ;; no page cross
     cmp a:ABSADDR-1, x ;; page cross
@@ -600,11 +600,11 @@ test_a8_i16:
     cmp (ZPPTR, x)
     cmp (ZPPTR), y
     cmp (ZPPTR_OFF), y ;; page cross
-    cmp ZPPTR, x
+    cmp z:ZPPTR, x
 
     dec a:ABSADDR, x ;; no page cross
     dec a:ABSADDR-1, x ;; page cross
-    dec ZPWRT, x
+    dec z:ZPWRT, x
 
     eor a:ABSADDR, x ;; no page cross
     eor a:ABSADDR-1, x ;; page cross
@@ -613,11 +613,11 @@ test_a8_i16:
     eor (ZPPTR, x)
     eor (ZPPTR), y
     eor (ZPPTR_OFF), y ;; page cross
-    eor ZPPTR, x
+    eor z:ZPPTR, x
 
     inc a:ABSADDR, x ;; no page cross
     inc a:ABSADDR-1, x ;; page cross
-    inc ZPWRT, x
+    inc z:ZPWRT, x
 
     lda a:ABSADDR, x ;; no page cross
     lda a:ABSADDR-1, x ;; page cross
@@ -626,21 +626,21 @@ test_a8_i16:
     lda (ZPPTR, x)
     lda (ZPPTR), y
     lda (ZPPTR_OFF), y ;; page cross
-    lda ZPPTR, x
+    lda z:ZPPTR, x
 
     ldx a:ABSADDR, y ;; no page cross
     ldx a:ABSADDR-1, y ;; page cross
-    ldx ZPPTR, y
+    ldx z:ZPPTR, y
     ldx #1
 
     ldy a:ABSADDR, x ;; no page cross
     ldy a:ABSADDR-1, x ;; page cross
-    ldy ZPPTR, x
+    ldy z:ZPPTR, x
     ldy #1
 
     lsr a:ABSADDR, x ;; no page cross
     lsr a:ABSADDR-1, x ;; page cross
-    lsr ZPWRT, x
+    lsr z:ZPWRT, x
 
     ora a:ABSADDR, x ;; no page cross
     ora a:ABSADDR-1, x ;; page cross
@@ -649,16 +649,16 @@ test_a8_i16:
     ora (ZPPTR, x)
     ora (ZPPTR), y
     ora (ZPPTR_OFF), y ;; page cross
-    ora ZPPTR, x
+    ora z:ZPPTR, x
 
 
     rol a:ABSADDR, x ;; no page cross
     rol a:ABSADDR-1, x ;; page cross
-    rol ZPWRT, x
+    rol z:ZPWRT, x
 
     ror a:ABSADDR, x ;; no page cross
     ror a:ABSADDR-1, x ;; page cross
-    ror ZPWRT, x
+    ror z:ZPWRT, x
 
     sbc a:ABSADDR, x ;; no page cross
     sbc a:ABSADDR-1, x ;; page cross
@@ -667,7 +667,7 @@ test_a8_i16:
     sbc (ZPPTR, x)
     sbc (ZPPTR), y
     sbc (ZPPTR_OFF), y ;; page cross
-    sbc ZPPTR, x
+    sbc z:ZPPTR, x
 
     sed ;; bcd on
     sbc a:ABSADDR, x ;; no page cross
@@ -677,7 +677,7 @@ test_a8_i16:
     sbc (ZPPTR, x)
     sbc (ZPPTR), y
     sbc (ZPPTR_OFF), y ;; page cross
-    sbc ZPPTR, x
+    sbc z:ZPPTR, x
     cld ;; bcd off
 
     sta a:ABSADDR, x ;; no page cross
@@ -687,7 +687,7 @@ test_a8_i16:
     sta (ZPPTR-1, x)
     sta (ZPPTR), y
     sta (ZPPTR_OFF), y ;; page cross
-    sta ZPWRT, x
+    sta z:ZPWRT, x
 
     txa
     tax
@@ -742,11 +742,11 @@ test_a8_i16:
     sbc [ZPPTR], Y
     sta [ZPPTR], Y
 
-    bit ZPPTR, X
+    bit z:ZPPTR, X
     bit a:ABSADDR, X
     bit a:ABSADDR-1, X
 
-    stz ZPWRT, x
+    stz z:ZPWRT, x
     stz a:ABSADDR, x
     stz a:ABSADDR-1, x
 
