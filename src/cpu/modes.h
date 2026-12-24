@@ -49,15 +49,14 @@ static void imm16() {
     regs.pc += 2;
 }
 
-static uint16_t _compute_zp() {
-    // compute dp address assuming no register offset
+static void _zp_with_offset(uint16_t offset) {
     uint16_t imm_value = (uint16_t) tick_read6502((uint16_t)regs.pc++, regs.k);
 
     if (regs.dp & 0x00FF) {
         clockticks6502++;
     }
 
-    return imm_value;
+    ea = direct_page_add(imm_value + offset);
 }
 
 static void _zp_long_with_offset(uint16_t offset) {
@@ -76,17 +75,17 @@ static void _zp_long_with_offset(uint16_t offset) {
 }
 
 static void zp() { //zero-page
-    ea = _compute_zp();
+    _zp_with_offset(0);
 }
 
 static void zpx() { //zero-page,X
+    _zp_with_offset(regs.x);
     clockticks6502++; // add cycle for add .X
-    ea = direct_page_add(_compute_zp() + regs.x);
 }
 
 static void zpy() { //zero-page,Y
+    _zp_with_offset(regs.y);
     clockticks6502++; // add cycle for add .Y
-    ea = direct_page_add(_compute_zp() + regs.y);
 }
 
 static void rel() { //relative for branch ops (8-bit immediate value, sign-extended)
