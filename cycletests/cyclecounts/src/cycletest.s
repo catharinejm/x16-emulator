@@ -2,19 +2,20 @@
 .include "vera.inc"
 .include "65816.inc"
 
+.import __MD5SUM_LOAD__
+
 .export start
 
 .segment "MD5SUM"
-__MD5SUM_LOAD__:
+;; no content, but force the linker to generate it
 
 .zeropage
+;; These values are only accessed with .DP = $0000
 PTR: .addr 0
 PBANK: .byte 0
 VIAIER: .byte 0
 VIAACR: .byte 0
 PC: .addr 0
-SKIP: .byte 0
-DOBRK: .byte 0
 
 ;; for native handler
 IRQ_TAIL_CYCLES = 72 ;; this many cycles from the point when VIA
@@ -34,14 +35,13 @@ szBytes: .asciiz " bytes"
 ZPSAVE: .res 128
 IRQ_BACKUP: .addr 0
 BRK_BACKUP: .addr 0
-; COP_BACKUP: .addr 0
-
 IRQ_BACKUP_EMU: .res 3 ;; overwriting the in-mem handler with 'jmp irqh_emu', which is 3 bytes
-; COP_BACKUP_EMU: .addr 0
 
 DECIMAL: .res 4 ;; 4 bytes to convert 3-byte size to decimal
 
 TEST_KIND: .byte 0
+SKIP: .byte 0
+DOBRK: .byte 0
 
 STARTPTR: .addr 0 ;; PTR at start of a timings run
 STARTPBANK: .byte 0
@@ -187,10 +187,28 @@ zpsave:
     ;; leave interrupts disabled, will enable at the start of tests
     inc SKIP
     jsr test_8bit
+
+    tdc ;; ensure high byte is 0
+    lda #4
+    tcd
+    inc SKIP
+    jsr test_8bit
+
+    tdc ;; ensure high byte is 0
+    lda #0
+    tcd
     inc SKIP
     jsr test_c816_16bit
-    ;; interrupts are disabled again here
 
+    tdc ;; ensure high byte is 0
+    lda #4
+    tcd
+    inc SKIP
+    jsr test_c816_16bit
+
+    tdc ;; ensure high byte is 0
+    lda #0
+    tcd
     ;; test mvn/mvp timings uninterrupted
     jsr test_mvn_mvp
 
@@ -512,6 +530,7 @@ jmp_irqh_emu:
     jmp irqh_emu
 
 .zeropage
+;; These values are accessed inside tests when DP may be $0000 or $0004
 ZPPTR: .res 4
 .res 4 ;; duplicate ZPPTR for misaligned direct page
 ZPWRT: .res 4
