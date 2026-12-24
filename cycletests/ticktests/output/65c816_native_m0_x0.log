@@ -180,8 +180,8 @@ direct (adc, and, bit, cmp, cpx, cpy, eor, lda, ldx, ldy, ora, sbc, sta, stx, st
 	1: READ  OPCODE (PC)
 	2: READ  DO  (PC+1)
 	3: IO
-	4: R/W   DATA L (0026)
-	5: R/W   DATA H (0027)
+	4: R/W   DATA L (002A)
+	5: R/W   DATA H (002B)
 
 ================================================================================
 direct_rmw (asl, dec, inc, lsr, rol, ror, trb, tsb)
@@ -199,11 +199,11 @@ direct_rmw (asl, dec, inc, lsr, rol, ror, trb, tsb)
 	1: READ  OPCODE (PC)
 	2: READ  DO  (PC+1)
 	3: IO
-	4: READ  DATA L (0026)
-	5: READ  DATA H (0027)
+	4: READ  DATA L (002A)
+	5: READ  DATA H (002B)
 	6: IO
-	7: WRITE DATA H (0027)
-	8: WRITE DATA L (0026)
+	7: WRITE DATA H (002B)
+	8: WRITE DATA L (002A)
 
 ================================================================================
 direct_indx (adc, and, cmp, eor, lda, ora, sbc, sta)
@@ -317,16 +317,16 @@ direct_long_ind (adc, and, cmp, eor, lda, ora, sbc, sta)
 direct_x (adc, and, bit, cmp, eor, lda, ldy, ora, sbc, sta, sty, stz)
 65816 E=0 M=0 X=0 /// No relevant penalties  [BCD had no effect]
 	1: READ  OPCODE (PC)
-	2: IO
-	3: READ  DO  (PC+1)
+	2: READ  DO  (PC+1)
+	3: IO
 	4: R/W   DATA L (0026)
 	5: R/W   DATA H (0027)
 
 direct_x (adc, and, bit, cmp, eor, lda, ldy, ora, sbc, sta, sty, stz)
 65816 E=0 M=0 X=0 /// 1 relevant penalty: DPALIGN  [BCD had no effect]
 	1: READ  OPCODE (PC)
-	2: IO
-	3: READ  DO  (PC+1)
+	2: READ  DO  (PC+1)
+	3: IO
 	4: IO
 	5: R/W   DATA L (002A)
 	6: R/W   DATA H (002B)
@@ -335,8 +335,8 @@ direct_x (adc, and, bit, cmp, eor, lda, ldy, ora, sbc, sta, sty, stz)
 direct_x_rmw (asl, dec, inc, lsr, rol, ror)
 65816 E=0 M=0 X=0 /// No penalties
 	1: READ  OPCODE (PC)
-	2: IO
-	3: READ  DO  (PC+1)
+	2: READ  DO  (PC+1)
+	3: IO
 	4: READ  DATA L (0026)
 	5: READ  DATA H (0027)
 	6: IO
@@ -346,8 +346,8 @@ direct_x_rmw (asl, dec, inc, lsr, rol, ror)
 direct_x_rmw (asl, dec, inc, lsr, rol, ror)
 65816 E=0 M=0 X=0 /// 1 relevant penalty: DPALIGN
 	1: READ  OPCODE (PC)
-	2: IO
-	3: READ  DO  (PC+1)
+	2: READ  DO  (PC+1)
+	3: IO
 	4: IO
 	5: READ  DATA L (002A)
 	6: READ  DATA H (002B)
@@ -359,16 +359,16 @@ direct_x_rmw (asl, dec, inc, lsr, rol, ror)
 direct_y (ldx, stx)
 65816 E=0 M=0 X=0 /// No penalties
 	1: READ  OPCODE (PC)
-	2: IO
-	3: READ  DO  (PC+1)
+	2: READ  DO  (PC+1)
+	3: IO
 	4: R/W   DATA L (0026)
 	5: R/W   DATA H (0027)
 
 direct_y (ldx, stx)
 65816 E=0 M=0 X=0 /// 1 relevant penalty: DPALIGN
 	1: READ  OPCODE (PC)
-	2: IO
-	3: READ  DO  (PC+1)
+	2: READ  DO  (PC+1)
+	3: IO
 	4: IO
 	5: R/W   DATA L (002A)
 	6: R/W   DATA H (002B)
