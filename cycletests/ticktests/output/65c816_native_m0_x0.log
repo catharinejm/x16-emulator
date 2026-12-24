@@ -1,6 +1,6 @@
 ================================================================================
 absolute (adc, and, bit, cmp, cpx, cpy, eor, lda, ldx, ldy, ora, sbc, sta, stx, sty, stz)
-65816 E=0 M=0 X=0 /// No relevant penalties  [BCD had no effect]
+65816 E=0 M=0 X=0 /// No relevant penalties  [INDEXPAGE, DPALIGN, BCD had no effect]
 	1: READ  OPCODE (PC)
 	2: READ  AAL (PC+1)
 	3: READ  AAH (PC+2)
@@ -9,14 +9,14 @@ absolute (adc, and, bit, cmp, cpx, cpy, eor, lda, ldx, ldy, ora, sbc, sta, stx, 
 
 ================================================================================
 absolute_jmp (jmp)
-65816 E=0 M=0 X=0 /// No penalties
+65816 E=0 M=0 X=0 /// No relevant penalties  [INDEXPAGE, DPALIGN had no effect]
 	1: READ  OPCODE (PC)
 	2: READ  NEW PCL (PC+1)
 	3: READ  NEW PCH (PC+2)
 
 ================================================================================
 absolute_jsr (jsr)
-65816 E=0 M=0 X=0 /// No penalties
+65816 E=0 M=0 X=0 /// No relevant penalties  [INDEXPAGE, DPALIGN had no effect]
 	1: READ  OPCODE (PC)
 	2: READ  NEW PCL (PC+1)
 	3: READ  NEW PCH (PC+2)
@@ -26,7 +26,7 @@ absolute_jsr (jsr)
 
 ================================================================================
 absolute_rmw (asl, dec, inc, lsr, rol, ror, trb, tsb)
-65816 E=0 M=0 X=0 /// No penalties
+65816 E=0 M=0 X=0 /// No relevant penalties  [INDEXPAGE, DPALIGN had no effect]
 	1: READ  OPCODE (PC)
 	2: READ  AAL (PC+1)
 	3: READ  AAH (PC+2)
@@ -38,48 +38,48 @@ absolute_rmw (asl, dec, inc, lsr, rol, ror, trb, tsb)
 
 ================================================================================
 absolute_indx_jmp (jmp)
-65816 E=0 M=0 X=0 /// No penalties
+65816 E=0 M=0 X=0 /// No relevant penalties  [INDEXPAGE, DPALIGN had no effect]
 	1: READ  OPCODE (PC)
 	2: READ  AAL (PC+1)
 	3: READ  AAH (PC+2)
 	4: IO
-	5: READ  NEW PCL (0B64)
-	6: READ  NEW PCH (0B65)
+	5: READ  NEW PCL (0B65)
+	6: READ  NEW PCH (0B66)
 
 ================================================================================
 absolute_indx_jsr (jsr)
-65816 E=0 M=0 X=0 /// No penalties
+65816 E=0 M=0 X=0 /// No relevant penalties  [INDEXPAGE, DPALIGN had no effect]
 	1: READ  OPCODE (PC)
 	2: READ  AAL (PC+1)
 	3: PUSH  PCH (01FD)
 	4: PUSH  PCL (01FC)
 	5: READ  AAH (PC+2)
 	6: IO
-	7: READ  NEW PCL (0B66)
-	8: READ  NEW PCH (0B67)
+	7: READ  NEW PCL (0B6B)
+	8: READ  NEW PCH (0B6C)
 
 ================================================================================
 absolute_ind_jml (jml)
-65816 E=0 M=0 X=0 /// No penalties
+65816 E=0 M=0 X=0 /// No relevant penalties  [INDEXPAGE, DPALIGN had no effect]
 	1: READ  OPCODE (PC)
 	2: READ  AAL (PC+1)
 	3: READ  AAH (PC+2)
-	4: READ  NEW PCL (0B68)
-	5: READ  NEW PCH (0B69)
-	6: READ  NEW PBR (0B6A)
+	4: READ  NEW PCL (0B71)
+	5: READ  NEW PCH (0B72)
+	6: READ  NEW PBR (0B73)
 
 ================================================================================
 absolute_ind_jmp (jmp)
-65816 E=0 M=0 X=0 /// No penalties
+65816 E=0 M=0 X=0 /// No relevant penalties  [INDEXPAGE, DPALIGN had no effect]
 	1: READ  OPCODE (PC)
 	2: READ  AAL (PC+1)
 	3: READ  AAH (PC+2)
-	4: READ  NEW PCL (0B6B)
-	5: READ  NEW PCH (0B6C)
+	4: READ  NEW PCL (0B78)
+	5: READ  NEW PCH (0B79)
 
 ================================================================================
 absolute_long (adc, and, cmp, eor, lda, ora, sbc, sta)
-65816 E=0 M=0 X=0 /// No penalties
+65816 E=0 M=0 X=0 /// No relevant penalties  [INDEXPAGE, DPALIGN, BCD had no effect]
 	1: READ  OPCODE (PC)
 	2: READ  AAL (PC+1)
 	3: READ  AAH (PC+2)
@@ -89,7 +89,7 @@ absolute_long (adc, and, cmp, eor, lda, ora, sbc, sta)
 
 ================================================================================
 absolute_long_jml (jml)
-65816 E=0 M=0 X=0 /// No penalties
+65816 E=0 M=0 X=0 /// No relevant penalties  [INDEXPAGE, DPALIGN had no effect]
 	1: READ  OPCODE (PC)
 	2: READ  NEW PCL (PC+1)
 	3: READ  NEW PCH (PC+2)
@@ -97,7 +97,7 @@ absolute_long_jml (jml)
 
 ================================================================================
 absolute_long_jsl (jsl)
-65816 E=0 M=0 X=0 /// No penalties
+65816 E=0 M=0 X=0 /// No relevant penalties  [INDEXPAGE, DPALIGN had no effect]
 	1: READ  OPCODE (PC)
 	2: READ  NEW PCL (PC+1)
 	3: READ  NEW PCH (PC+2)
@@ -109,7 +109,7 @@ absolute_long_jsl (jsl)
 
 ================================================================================
 absolute_long_x (adc, and, cmp, eor, lda, ora, sbc, sta)
-65816 E=0 M=0 X=0 /// No relevant penalties  [INDEXPAGE, BCD had no effect]
+65816 E=0 M=0 X=0 /// No relevant penalties  [INDEXPAGE, DPALIGN, BCD had no effect]
 	1: READ  OPCODE (PC)
 	2: READ  AAL (PC+1)
 	3: READ  AAH (PC+2)
@@ -119,7 +119,7 @@ absolute_long_x (adc, and, cmp, eor, lda, ora, sbc, sta)
 
 ================================================================================
 absolute_x (adc, and, bit, cmp, eor, lda, ldy, ora, sbc, sta, stz)
-65816 E=0 M=0 X=0 /// No relevant penalties  [INDEXPAGE, BCD had no effect]
+65816 E=0 M=0 X=0 /// No relevant penalties  [INDEXPAGE, DPALIGN, BCD had no effect]
 	1: READ  OPCODE (PC)
 	2: READ  AAL (PC+1)
 	3: READ  AAH (PC+2)
@@ -129,7 +129,7 @@ absolute_x (adc, and, bit, cmp, eor, lda, ldy, ora, sbc, sta, stz)
 
 ================================================================================
 absolute_x_rmw (asl, dec, inc, lsr, rol, ror)
-65816 E=0 M=0 X=0 /// No relevant penalties  [INDEXPAGE had no effect]
+65816 E=0 M=0 X=0 /// No relevant penalties  [INDEXPAGE, DPALIGN had no effect]
 	1: READ  OPCODE (PC)
 	2: READ  AAL (PC+1)
 	3: READ  AAH (PC+2)
@@ -142,7 +142,7 @@ absolute_x_rmw (asl, dec, inc, lsr, rol, ror)
 
 ================================================================================
 absolute_y (adc, and, cmp, eor, lda, ldx, ora, sbc, sta)
-65816 E=0 M=0 X=0 /// No relevant penalties  [INDEXPAGE, BCD had no effect]
+65816 E=0 M=0 X=0 /// No relevant penalties  [INDEXPAGE, DPALIGN, BCD had no effect]
 	1: READ  OPCODE (PC)
 	2: READ  AAL (PC+1)
 	3: READ  AAH (PC+2)
@@ -152,13 +152,13 @@ absolute_y (adc, and, cmp, eor, lda, ldx, ora, sbc, sta)
 
 ================================================================================
 accum (asl, dec, inc, lsr, rol, ror)
-65816 E=0 M=0 X=0 /// No penalties
+65816 E=0 M=0 X=0 /// No relevant penalties  [INDEXPAGE, DPALIGN had no effect]
 	1: READ  OPCODE (PC)
 	2: IO
 
 ================================================================================
 block_move (mvn, mvp)
-65816 E=0 M=0 X=0 /// No penalties
+65816 E=0 M=0 X=0 /// No relevant penalties  [INDEXPAGE, DPALIGN had no effect]
 	1: READ  OPCODE (PC)
 	2: READ  DDB (PC+1)
 	3: READ  SDB (PC+2)
@@ -185,7 +185,7 @@ direct (adc, and, bit, cmp, cpx, cpy, eor, lda, ldx, ldy, ora, sbc, sta, stx, st
 
 ================================================================================
 direct_rmw (asl, dec, inc, lsr, rol, ror, trb, tsb)
-65816 E=0 M=0 X=0 /// No penalties
+65816 E=0 M=0 X=0 /// No relevant penalties  [INDEXPAGE had no effect]
 	1: READ  OPCODE (PC)
 	2: READ  DO  (PC+1)
 	3: READ  DATA L (0026)
@@ -195,7 +195,7 @@ direct_rmw (asl, dec, inc, lsr, rol, ror, trb, tsb)
 	7: WRITE DATA L (0026)
 
 direct_rmw (asl, dec, inc, lsr, rol, ror, trb, tsb)
-65816 E=0 M=0 X=0 /// 1 relevant penalty: DPALIGN
+65816 E=0 M=0 X=0 /// 1 relevant penalty: DPALIGN  [INDEXPAGE had no effect]
 	1: READ  OPCODE (PC)
 	2: READ  DO  (PC+1)
 	3: IO
@@ -207,7 +207,7 @@ direct_rmw (asl, dec, inc, lsr, rol, ror, trb, tsb)
 
 ================================================================================
 direct_indx (adc, and, cmp, eor, lda, ora, sbc, sta)
-65816 E=0 M=0 X=0 /// No relevant penalties  [BCD had no effect]
+65816 E=0 M=0 X=0 /// No relevant penalties  [INDEXPAGE, BCD had no effect]
 	1: READ  OPCODE (PC)
 	2: READ  DO  (PC+1)
 	3: IO
@@ -217,7 +217,7 @@ direct_indx (adc, and, cmp, eor, lda, ora, sbc, sta)
 	7: R/W   DATA H (04FD)
 
 direct_indx (adc, and, cmp, eor, lda, ora, sbc, sta)
-65816 E=0 M=0 X=0 /// 1 relevant penalty: DPALIGN  [BCD had no effect]
+65816 E=0 M=0 X=0 /// 1 relevant penalty: DPALIGN  [INDEXPAGE, BCD had no effect]
 	1: READ  OPCODE (PC)
 	2: READ  DO  (PC+1)
 	3: IO
@@ -229,7 +229,7 @@ direct_indx (adc, and, cmp, eor, lda, ora, sbc, sta)
 
 ================================================================================
 direct_ind (adc, and, cmp, eor, lda, ora, sbc, sta)
-65816 E=0 M=0 X=0 /// No relevant penalties  [BCD had no effect]
+65816 E=0 M=0 X=0 /// No relevant penalties  [INDEXPAGE, BCD had no effect]
 	1: READ  OPCODE (PC)
 	2: READ  DO  (PC+1)
 	3: READ  AAL (002E)
@@ -238,7 +238,7 @@ direct_ind (adc, and, cmp, eor, lda, ora, sbc, sta)
 	6: R/W   DATA H (04FD)
 
 direct_ind (adc, and, cmp, eor, lda, ora, sbc, sta)
-65816 E=0 M=0 X=0 /// 1 relevant penalty: DPALIGN  [BCD had no effect]
+65816 E=0 M=0 X=0 /// 1 relevant penalty: DPALIGN  [INDEXPAGE, BCD had no effect]
 	1: READ  OPCODE (PC)
 	2: READ  DO  (PC+1)
 	3: IO
@@ -271,7 +271,7 @@ direct_indy (adc, and, cmp, eor, lda, ora, sbc, sta)
 
 ================================================================================
 direct_long_indy (adc, and, cmp, eor, lda, ora, sbc, sta)
-65816 E=0 M=0 X=0 /// No relevant penalties  [BCD had no effect]
+65816 E=0 M=0 X=0 /// No relevant penalties  [INDEXPAGE, BCD had no effect]
 	1: READ  OPCODE (PC)
 	2: READ  DO  (PC+1)
 	3: READ  AAL (002E)
@@ -281,7 +281,7 @@ direct_long_indy (adc, and, cmp, eor, lda, ora, sbc, sta)
 	7: R/W   DATA H (04FD)
 
 direct_long_indy (adc, and, cmp, eor, lda, ora, sbc, sta)
-65816 E=0 M=0 X=0 /// 1 relevant penalty: DPALIGN  [BCD had no effect]
+65816 E=0 M=0 X=0 /// 1 relevant penalty: DPALIGN  [INDEXPAGE, BCD had no effect]
 	1: READ  OPCODE (PC)
 	2: READ  DO  (PC+1)
 	3: IO
@@ -293,7 +293,7 @@ direct_long_indy (adc, and, cmp, eor, lda, ora, sbc, sta)
 
 ================================================================================
 direct_long_ind (adc, and, cmp, eor, lda, ora, sbc, sta)
-65816 E=0 M=0 X=0 /// No relevant penalties  [BCD had no effect]
+65816 E=0 M=0 X=0 /// No relevant penalties  [INDEXPAGE, BCD had no effect]
 	1: READ  OPCODE (PC)
 	2: READ  DO  (PC+1)
 	3: READ  AAL (002E)
@@ -303,7 +303,7 @@ direct_long_ind (adc, and, cmp, eor, lda, ora, sbc, sta)
 	7: R/W   DATA H (04FD)
 
 direct_long_ind (adc, and, cmp, eor, lda, ora, sbc, sta)
-65816 E=0 M=0 X=0 /// 1 relevant penalty: DPALIGN  [BCD had no effect]
+65816 E=0 M=0 X=0 /// 1 relevant penalty: DPALIGN  [INDEXPAGE, BCD had no effect]
 	1: READ  OPCODE (PC)
 	2: READ  DO  (PC+1)
 	3: IO
@@ -315,7 +315,7 @@ direct_long_ind (adc, and, cmp, eor, lda, ora, sbc, sta)
 
 ================================================================================
 direct_x (adc, and, bit, cmp, eor, lda, ldy, ora, sbc, sta, sty, stz)
-65816 E=0 M=0 X=0 /// No relevant penalties  [BCD had no effect]
+65816 E=0 M=0 X=0 /// No relevant penalties  [INDEXPAGE, BCD had no effect]
 	1: READ  OPCODE (PC)
 	2: READ  DO  (PC+1)
 	3: IO
@@ -323,7 +323,7 @@ direct_x (adc, and, bit, cmp, eor, lda, ldy, ora, sbc, sta, sty, stz)
 	5: R/W   DATA H (0027)
 
 direct_x (adc, and, bit, cmp, eor, lda, ldy, ora, sbc, sta, sty, stz)
-65816 E=0 M=0 X=0 /// 1 relevant penalty: DPALIGN  [BCD had no effect]
+65816 E=0 M=0 X=0 /// 1 relevant penalty: DPALIGN  [INDEXPAGE, BCD had no effect]
 	1: READ  OPCODE (PC)
 	2: READ  DO  (PC+1)
 	3: IO
@@ -333,7 +333,7 @@ direct_x (adc, and, bit, cmp, eor, lda, ldy, ora, sbc, sta, sty, stz)
 
 ================================================================================
 direct_x_rmw (asl, dec, inc, lsr, rol, ror)
-65816 E=0 M=0 X=0 /// No penalties
+65816 E=0 M=0 X=0 /// No relevant penalties  [INDEXPAGE had no effect]
 	1: READ  OPCODE (PC)
 	2: READ  DO  (PC+1)
 	3: IO
@@ -344,7 +344,7 @@ direct_x_rmw (asl, dec, inc, lsr, rol, ror)
 	8: WRITE DATA L (0026)
 
 direct_x_rmw (asl, dec, inc, lsr, rol, ror)
-65816 E=0 M=0 X=0 /// 1 relevant penalty: DPALIGN
+65816 E=0 M=0 X=0 /// 1 relevant penalty: DPALIGN  [INDEXPAGE had no effect]
 	1: READ  OPCODE (PC)
 	2: READ  DO  (PC+1)
 	3: IO
@@ -357,7 +357,7 @@ direct_x_rmw (asl, dec, inc, lsr, rol, ror)
 
 ================================================================================
 direct_y (ldx, stx)
-65816 E=0 M=0 X=0 /// No penalties
+65816 E=0 M=0 X=0 /// No relevant penalties  [INDEXPAGE had no effect]
 	1: READ  OPCODE (PC)
 	2: READ  DO  (PC+1)
 	3: IO
@@ -365,7 +365,7 @@ direct_y (ldx, stx)
 	5: R/W   DATA H (0027)
 
 direct_y (ldx, stx)
-65816 E=0 M=0 X=0 /// 1 relevant penalty: DPALIGN
+65816 E=0 M=0 X=0 /// 1 relevant penalty: DPALIGN  [INDEXPAGE had no effect]
 	1: READ  OPCODE (PC)
 	2: READ  DO  (PC+1)
 	3: IO
@@ -375,39 +375,40 @@ direct_y (ldx, stx)
 
 ================================================================================
 immed (adc, and, bit, cmp, cpx, cpy, eor, lda, ldx, ldy, ora, sbc)
-65816 E=0 M=0 X=0 /// No relevant penalties  [BCD had no effect]
+65816 E=0 M=0 X=0 /// No relevant penalties  [INDEXPAGE, DPALIGN, BCD had no effect]
 	1: READ  OPCODE (PC)
 	2: READ  IDL (PC+1)
 	3: READ  IDH (PC+2)
 
-immed (rep, sep)
-65816 E=0 M=0 X=0 /// No penalties
+================================================================================
+immed_rep_sep (rep, sep)
+65816 E=0 M=0 X=0 /// No relevant penalties  [INDEXPAGE, DPALIGN had no effect]
 	1: READ  OPCODE (PC)
 	2: READ  IDL (PC+1)
 	3: IO
 
 ================================================================================
 implied (clc, cld, cli, clv, dex, dey, inx, iny, nop, sec, sed, sei, tax, tay, tcd, tcs, tdc, tsc, tsx, txa, txs, txy, tya, tyx, xce)
-65816 E=0 M=0 X=0 /// No penalties
+65816 E=0 M=0 X=0 /// No relevant penalties  [INDEXPAGE, DPALIGN had no effect]
 	1: READ  OPCODE (PC)
 	2: IO
 
 implied (xba)
-65816 E=0 M=0 X=0 /// No penalties
+65816 E=0 M=0 X=0 /// No relevant penalties  [INDEXPAGE, DPALIGN had no effect]
 	1: READ  OPCODE (PC)
 	2: IO
 	3: IO
 
 implied (wdm)
-65816 E=0 M=0 X=0 /// No penalties
+65816 E=0 M=0 X=0 /// No relevant penalties  [INDEXPAGE, DPALIGN had no effect]
 	1: READ  OPCODE (PC)
-	2: READ  PC+1 (0B01)
+	2: READ  PC+1 (0B02)
 
 ================================================================================
 interrupts (brk, cop)
-65816 E=0 M=0 X=0 /// No penalties
+65816 E=0 M=0 X=0 /// No relevant penalties  [INDEXPAGE, DPALIGN had no effect]
 	1: READ  OPCODE (PC)
-	2: READ  PC+1 (0B04)
+	2: READ  PC+1 (0B05)
 	3: PUSH  PBR (01FD)
 	4: PUSH  PCH (01FC)
 	5: PUSH  PCL (01FB)
@@ -416,34 +417,34 @@ interrupts (brk, cop)
 	8: READ  AAVH
 
 interrupts (wai)
-65816 E=0 M=0 X=0 /// No penalties
+65816 E=0 M=0 X=0 /// No relevant penalties  [INDEXPAGE, DPALIGN had no effect]
 	1: READ  OPCODE (PC)
 	2: IO
 	3: IO
 
 ================================================================================
 stack_push_pull (phb, phk, php)
-65816 E=0 M=0 X=0 /// No penalties
+65816 E=0 M=0 X=0 /// No relevant penalties  [INDEXPAGE, DPALIGN had no effect]
 	1: READ  OPCODE (PC)
 	2: IO
 	3: PUSH  REG L (01FA)
 
 stack_push_pull (pha, phd, phx, phy)
-65816 E=0 M=0 X=0 /// No penalties
+65816 E=0 M=0 X=0 /// No relevant penalties  [INDEXPAGE, DPALIGN had no effect]
 	1: READ  OPCODE (PC)
 	2: IO
 	3: PUSH  REG H (01FD)
 	4: PUSH  REG L (01FC)
 
 stack_push_pull (plb, plp)
-65816 E=0 M=0 X=0 /// No penalties
+65816 E=0 M=0 X=0 /// No relevant penalties  [INDEXPAGE, DPALIGN had no effect]
 	1: READ  OPCODE (PC)
 	2: IO
 	3: IO
 	4: PULL  REG L (01FA)
 
 stack_push_pull (pla, pld, plx, ply)
-65816 E=0 M=0 X=0 /// No penalties
+65816 E=0 M=0 X=0 /// No relevant penalties  [INDEXPAGE, DPALIGN had no effect]
 	1: READ  OPCODE (PC)
 	2: IO
 	3: IO
@@ -452,7 +453,7 @@ stack_push_pull (pla, pld, plx, ply)
 
 ================================================================================
 stack_pea (pea)
-65816 E=0 M=0 X=0 /// No penalties
+65816 E=0 M=0 X=0 /// No relevant penalties  [INDEXPAGE, DPALIGN had no effect]
 	1: READ  OPCODE (PC)
 	2: READ  IDL (PC+1)
 	3: READ  IDH (PC+2)
@@ -461,7 +462,7 @@ stack_pea (pea)
 
 ================================================================================
 stack_pei (pei)
-65816 E=0 M=0 X=0 /// No penalties
+65816 E=0 M=0 X=0 /// No relevant penalties  [INDEXPAGE had no effect]
 	1: READ  OPCODE (PC)
 	2: READ  DO  (PC+1)
 	3: READ  AAL (0036)
@@ -470,7 +471,7 @@ stack_pei (pei)
 	6: PUSH  (01FC)
 
 stack_pei (pei)
-65816 E=0 M=0 X=0 /// 1 relevant penalty: DPALIGN
+65816 E=0 M=0 X=0 /// 1 relevant penalty: DPALIGN  [INDEXPAGE had no effect]
 	1: READ  OPCODE (PC)
 	2: READ  DO  (PC+1)
 	3: IO
@@ -481,7 +482,7 @@ stack_pei (pei)
 
 ================================================================================
 stack_per (per)
-65816 E=0 M=0 X=0 /// No penalties
+65816 E=0 M=0 X=0 /// No relevant penalties  [INDEXPAGE, DPALIGN had no effect]
 	1: READ  OPCODE (PC)
 	2: READ  OFFSET L (PC+1)
 	3: READ  OFFSET H (PC+2)
@@ -491,7 +492,7 @@ stack_per (per)
 
 ================================================================================
 stack_rti (rti)
-65816 E=0 M=0 X=0 /// No penalties
+65816 E=0 M=0 X=0 /// No relevant penalties  [INDEXPAGE, DPALIGN had no effect]
 	1: READ  OPCODE (PC)
 	2: IO
 	3: IO
@@ -502,7 +503,7 @@ stack_rti (rti)
 
 ================================================================================
 stack_rts (rts)
-65816 E=0 M=0 X=0 /// No penalties
+65816 E=0 M=0 X=0 /// No relevant penalties  [INDEXPAGE, DPALIGN had no effect]
 	1: READ  OPCODE (PC)
 	2: IO
 	3: IO
@@ -512,7 +513,7 @@ stack_rts (rts)
 
 ================================================================================
 stack_rtl (rtl)
-65816 E=0 M=0 X=0 /// No penalties
+65816 E=0 M=0 X=0 /// No relevant penalties  [INDEXPAGE, DPALIGN had no effect]
 	1: READ  OPCODE (PC)
 	2: IO
 	3: IO
@@ -522,18 +523,18 @@ stack_rtl (rtl)
 
 ================================================================================
 stack_rel (adc, and, cmp, eor, lda, ora, sbc, sta)
-65816 E=0 M=0 X=0 /// No penalties
+65816 E=0 M=0 X=0 /// No relevant penalties  [INDEXPAGE, DPALIGN, BCD had no effect]
 	1: READ  OPCODE (PC)
-	2: READ  PC+1 (0B42)
+	2: READ  PC+1 (0B43)
 	3: IO
 	4: R/W   DATA L (01FC)
 	5: R/W   DATA H (01FD)
 
 ================================================================================
 stack_rel_indy (adc, and, cmp, eor, lda, ora, sbc, sta)
-65816 E=0 M=0 X=0 /// No penalties
+65816 E=0 M=0 X=0 /// No relevant penalties  [INDEXPAGE, DPALIGN, BCD had no effect]
 	1: READ  OPCODE (PC)
-	2: READ  PC+1 (0B5C)
+	2: READ  PC+1 (0B5D)
 	3: IO
 	4: READ  AAL (01FA)
 	5: READ  AAH (01FB)
@@ -563,7 +564,7 @@ relative_taken (brl)
 
 ================================================================================
 relative_cross_page (bcc, bcs, beq, bmi, bne, bpl, bra, bvc, bvs)
-65816 E=0 M=0 X=0 /// 2 relevant penalties: TAKEN, CROSSPAGE
+65816 E=0 M=0 X=0 /// 2 relevant penalties: TAKEN [CROSSPAGE had no effect]
 	1: READ  OPCODE (PC)
 	2: READ  OFFSET L (PC+1)
 	3: IO
