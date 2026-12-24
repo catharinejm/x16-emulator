@@ -717,8 +717,9 @@ bbr_src:
 .popcpu
 .endproc
 
-.code
-.res $c8
+.pushseg
+.segment "BRANCHES" ;; aligned to a page
+.res $e8 ;; and insert more stuff
 .proc test_page_cross_branches
     cli
     nop
@@ -773,3 +774,4 @@ bra_target:
 .assert .hibyte(bvs_target) <> .hibyte(bvs_source), error, "bvs does not cross page"
 .assert .hibyte(bra_target) <> .hibyte(bra_source), error, "bra does not cross page"
 .endproc
+.popseg

@@ -20,10 +20,10 @@ DOBRK: .byte 0
 IRQ_TAIL_CYCLES = 72 ;; this many cycles from the point when VIA
                      ;; Timer 1 is restarted until control returns to
                      ;; the next instruction after the
-                     ;; interrupt. 35cyc in irqh_native + 37 cycles in
-                     ;; the Kernal
+                     ;; interrupt. 34cyc in irqh_native + 37 cycles in
+                     ;; the Kernal + 1cyc so start the next instruction
 
-IRQ_TAIL_CYCLES_EMU = 27
+IRQ_TAIL_CYCLES_EMU = 24
 
 .data
 szWriting: .asciiz "Writing timings file..."
@@ -453,8 +453,8 @@ pull_and_ret:
     plx           ;; 5 cyc
     pla           ;; 5 cyc
 ret:
-    rti           ;; 8 cyc
-.endproc ;; 35 cycles for return
+    rti           ;; 7 cyc
+.endproc ;; 34 cycles for return
 .a8
 .i8
 
@@ -482,48 +482,42 @@ ret:
 brkh_native := irqh_native::pull_and_ret
 coph_native := irqh_native::ret
 
-.bss
-IRQ_SAVE_P: .byte 0
-IRQ_SAVE_A: .byte 0
-
 .code
 .proc irqh_emu
-    sta IRQ_SAVE_A
-    pla
-    sta IRQ_SAVE_P
+    pha
+    phx
+    tsx
+
+    lda $103,X ;; status byte
     eor DOBRK ;; DOBRK will be set to $10 if we want to use BRK as the interrupt trigger
     bit #$10 ;; check BRK flag
     bne done
     jsr irqh_body
 
-    pla
+    lda $104,X
     sta PC
-    pla
+    lda $105,X
     sta PC+1
-    pha
-    lda PC
-    pha
 
     stz VIA::t1ch ;; restart timer and clear interrupt flag. cycles after this insn determine timer length
     lda VIA::t2l  ;; 4cyc - store timer value for next subtraction. after branch for stable cycle difference
-    sta (PTR)      ;; 5cyc
+    sta (PTR)     ;; 5cyc
 
 done:
-    lda IRQ_SAVE_P ;; 4cyc
-    pha            ;; 3cyc
-    lda IRQ_SAVE_A ;; 4cyc
-    rti            ;; 6cyc
+    plx           ;; 4cyc
+    pla           ;; 4cyc
+    rti           ;; 6cyc
 .endproc
 jmp_irqh_emu:
     jmp irqh_emu
 
 .zeropage
-.res 2 ;; leave a buffer in case...
-ZPPTR: .faraddr 0
-.res 2 ;; more buffer
-ZPWRT: .word 0
-.res 2
-ZPPTR_OFF: .faraddr 0 ;; will contain the value in ZPPTR minus 1, to test page crossing timings for (dp),Y
+ZPPTR: .res 4
+.res 4 ;; duplicate ZPPTR for misaligned direct page
+ZPWRT: .res 4
+.res 4 ;; duplicate
+ZPPTR_OFF: .res 4 ;; will contain the value in ZPPTR minus 1, to test page crossing timings for (dp),Y
+.res 4 ;; duplicate
 
 .bss
 TESTBLOB: .res 256
@@ -532,6 +526,8 @@ ABSADDR = .hibyte(TESTBLOB+255) << 8
 
 .include "./65816_8bit.inc"
 .include "./65816_16bit.inc"
+
+.assert test_8bit < test_c816_16bit && test_c816_16bit < test_a16_i8 && test_a16_i8 < test_a8_i16, error, "bincompare requires a specific test order"
 
 .zeropage
 SPTR: .addr 0

@@ -1,5 +1,9 @@
 #ifndef _GNU_SOURCE
-#define _GNU_SOURCE
+#  define _GNU_SOURCE
+#endif
+
+#if !defined(__STDC_VERSION__) || __STDC_VERSION__ != 202311L
+#  error "C23 is required"
 #endif
 
 #include <stdarg.h>

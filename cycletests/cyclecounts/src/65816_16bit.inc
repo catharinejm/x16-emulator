@@ -761,3 +761,6 @@ ret:
 .endproc
 .a8
 .i8
+
+test_a8_i16 = test_c816_16bit::test_a8_i16
+test_a16_i8 = test_c816_16bit::test_a16_i8
