@@ -176,6 +176,8 @@ top:
 .proc absolute_indx_jmp
 .data
 TARGET: .addr target
+.res 2
+.addr target
 .code
     jmp (TARGET,X)
 target:
@@ -186,6 +188,8 @@ target:
 .proc absolute_ind_jmp
 .data
 TARGET: .addr target
+.res 2
+.addr target
 .code
     jmp (TARGET)
 target:

@@ -168,6 +168,8 @@ top:
 .proc absolute_indx_jmp
 .data
 TARGET: .addr target
+.res 2
+.addr target
 .code
     jmp (TARGET,X)
 target:
@@ -178,6 +180,8 @@ target:
 .proc absolute_indx_jsr
 .data
 TARGET: .addr target
+    .res 2
+.addr target
 .code
     jsr (TARGET,X)
 target:
@@ -188,6 +192,8 @@ target:
 .proc absolute_ind_jml
 .data
 TARGET: .faraddr target
+.res 1
+.faraddr target
 .code
     jml (TARGET)
 target:
@@ -198,6 +204,8 @@ target:
 .proc absolute_ind_jmp
 .data
 TARGET: .addr target
+.res 2
+.addr target
 .code
     jmp (TARGET)
 target:
@@ -477,12 +485,16 @@ done:
     ldy #$EA00
     ora #$EA00
     sbc #$EA00
-
-    rep #0
-    sep #0
     rts
 .a8
 .i8
+.endproc
+
+.code
+.proc immed_rep_sep
+    rep #0
+    sep #0
+    rts
 .endproc
 
 .code
@@ -690,11 +702,11 @@ ret:
     bcc bcc_target
 bcc_source:
 bcs_target:
-    tdc
+    sep #$02
     beq beq_target
 beq_source:
 bne_target:
-    tdc
+    rep #$80
     bpl bpl_target
 bpl_source:
 bmi_target:
@@ -710,11 +722,11 @@ bcc_target:
     bcs bcs_target
 bcs_source:
 beq_target:
-    inc
+    rep #$02
     bne bne_target
 bne_source:
 bpl_target:
-    dec
+    sep #$80
     bmi bmi_target
 bmi_source:
 bvc_target:

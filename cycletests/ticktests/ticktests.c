@@ -714,6 +714,7 @@ static void init_c816_batch(struct c816_batch *batch, char const *funcname,
 }
 
 static void validate_test_group(struct test_group *group) {
+    void (**optable)() = group->is65c816 ? optable_c816 : optable_c02;
     for (int flags = 0; flags < PENALTYFLAGS_BOUND; flags++) {
         struct addrmode_test *batch = &group->tests[flags];
         if (flags & ~group->all_penalties) {
@@ -863,7 +864,6 @@ static struct grouped_results *collect_batch_results(struct addrmode_test *batch
         g->cycles = t->cycles;
 
         g->all_penalties = batch->penalties;
-        g->relevant_penalties = batch->penalties;
         // fold new group into existing list. merge_groups folds read/write ticks
         results = merge_groups(results, g);
 
@@ -934,7 +934,6 @@ static struct grouped_results *merge_groups(struct grouped_results *lhs, struct 
             l->num_opcodes = merge_opcodes(&l->opcodes, l->num_opcodes, r->opcodes, r->num_opcodes);
             merge_result_ticks(l->ticks, r->ticks, l->cycles);
             l->all_penalties |= r->all_penalties;
-            l->relevant_penalties &= r->relevant_penalties;
 
             struct grouped_results *lnext = l->next;
 
@@ -974,6 +973,8 @@ static struct grouped_results *merge_groups(struct grouped_results *lhs, struct 
     return results;
 }
 
+static char const *penalty_set_string(int penalties);
+
 static struct grouped_results *collect_results(struct test_group *group) {
     struct grouped_results *results = NULL;
     for (int flags = 0; flags < PENALTYFLAGS_BOUND; flags++) {
@@ -982,6 +983,15 @@ static struct grouped_results *collect_results(struct test_group *group) {
             struct grouped_results *g = collect_batch_results(batch);
             results = merge_groups(results, g);
         }
+    }
+    // relevant penalties for each group of results is the set of all penalties run in
+    // that group, minus any penalty run in every other group
+    int run_in_all = ALL_PENALTYFLAGS;
+    for (struct grouped_results *r = results; r; r = r->next) {
+        run_in_all &= r->all_penalties;
+    }
+    for (struct grouped_results *r = results; r; r = r->next) {
+        r->relevant_penalties = r->all_penalties & ~run_in_all;
     }
     return results;
 }
@@ -1042,7 +1052,7 @@ static void print_grouped_results(struct grouped_results *results, struct common
 
     logln("================================================================================");
     if (!results) {
-        logln("No results for %s", funcname);
+        logln("No results for %s\n", funcname);
     }
     char const **mnemonics = is65c816 ? mnemonics_c816 : mnemonics_c02;
     while (results) {
@@ -1063,10 +1073,16 @@ static void print_grouped_results(struct grouped_results *results, struct common
         if (is_branch(opcode, is65c816)) {
             if (strstr(funcname, "nottaken"))
                 log("No penalties");
-            else if (strstr(funcname, "taken"))
+            else if (strstr(funcname, "taken")) {
                 log("1 relevant penalty: TAKEN");
-            else
-                log("2 relevant penalties: TAKEN, CROSSPAGE");
+            }
+            else {
+                log("2 relevant penalties: TAKEN");
+                if (attrs->e)
+                    log(", CROSSPAGE");
+                else
+                    log(" [CROSSPAGE had no effect]");
+            }
         }
         else if (results->all_penalties == PF_NONE)
             log("No penalties");
@@ -1253,6 +1269,7 @@ struct test_init_values all_c816_tests[] = {
     { "direct_x_rmw", PF_DPALIGN, is_any_dp },
     { "direct_y", PF_DPALIGN | PF_BCD, is_any_dp },
     { "immed", PF_BCD, is_immediate },
+    { "immed_rep_sep", PF_NONE, is_immediate },
     { "implied", PF_NONE, is_implied },
     { "interrupts", PF_NONE, is_interrupt_test },
     { "stack_push_pull", PF_NONE, is_push_pull },
@@ -1324,6 +1341,7 @@ static void record_opcodes_tested(struct grouped_results *results, bool *opcodes
 static void run_c816_test(struct test_init_values init) {
     // oopsies batch is huge (~3.7M)... just make it static, it's single use anyway
     static struct c816_batch batch;
+    // if (strcmp(init.funcname, "direct_indy")) return;
     init_c816_batch(&batch, init.funcname, init.all_penalties, init.opcode_filter);
     run_c816_batch(&batch);
     validate_c816_batch(&batch);
@@ -1469,7 +1487,9 @@ int main() {
         if (!c816_native_logs[mx]) fail("failed to open %s", c816_native_log_paths[mx]);
     }
     for (size_t i = 0; i < countof(all_c816_tests); i++) {
-        run_c816_test(all_c816_tests[i]);
+        struct test_init_values init = all_c816_tests[i];
+        init.all_penalties = ALL_PENALTYFLAGS;
+        run_c816_test(init);
     }
 
     report_missed_opcodes(c816_opcodes_tested, true);
@@ -1478,7 +1498,9 @@ int main() {
     if (!c02_log) fail("failed to open %s", c02_log_path);
 
     for (size_t i = 0; i < countof(all_c02_tests); i++) {
-        run_c02_test(all_c02_tests[i]);
+        struct test_init_values init = all_c02_tests[i];
+        init.all_penalties = ALL_PENALTYFLAGS;
+        run_c02_test(init);
     }
 
     report_missed_opcodes(c02_opcodes_tested, false);
