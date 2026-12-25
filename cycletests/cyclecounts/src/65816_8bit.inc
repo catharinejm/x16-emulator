@@ -81,44 +81,12 @@ JSRINDIRX: .addr ret
     asl z:ZPWRT
     asl z:ZPWRT, x
 
-branch_test_top:
-    sec
-    bcc :+
-:   clc
-    bcc :+
-:   sec
-    bcs :+
-:   clc
-    bcs :+
+    sei
+    inc SKIP
+    jsr branch_test_no_cross
 
-:   lda #1
-    beq :+
-:   lda #0
-    beq :+
-:   bmi :+
-:   dec ;; $ff
-    bmi :+
-:   inc ;; $00
-    bne :+
-:   dec ;; $ff
-    bne :+
-:   bpl :+
-:   inc ;; $00
-    bpl :+
-:   clv
-    bvc :+
-:   lda #$7f
-    adc #2
-    bvc :+
-:   clv
-    bvs :+
-:   clc
-    adc #$80
-    bvs :+
-:
-    bra :+
-:
-.assert .hibyte(*) = .hibyte(branch_test_top), error, "branch tests cross a page"
+    cli
+    nop
 
     bit a:ABSADDR
     bit z:ZPPTR
@@ -380,8 +348,8 @@ continue_c816_8bit:
     nop
 
     ;; test '816 tsx/txs here bc in native we need tcs to fix the broken stack
-    ;; from 8-bit txs, but on 65C02 tcs/tsc are multibyte nops that garble the
-    ;; instruction stream
+    ;; from 8-bit txs, but on 65C02 tcs/tsc are 1-cycle nops that throw off the
+    ;; timings
     tsx
     tsc
 
@@ -719,7 +687,52 @@ bbr_src:
 
 .pushseg
 .segment "BRANCHES" ;; aligned to a page
-.res $e8 ;; and insert more stuff
+.proc branch_test_no_cross
+    cli
+    nop
+
+    sec
+    bcc :+
+:   clc
+    bcc :+
+:   sec
+    bcs :+
+:   clc
+    bcs :+
+
+:   lda #1
+    beq :+
+:   lda #0
+    beq :+
+:   bmi :+
+:   dec ;; $ff
+    bmi :+
+:   inc ;; $00
+    bne :+
+:   dec ;; $ff
+    bne :+
+:   bpl :+
+:   inc ;; $00
+    bpl :+
+:   clv
+    bvc :+
+:   lda #$7f
+    adc #2
+    bvc :+
+:   clv
+    bvs :+
+:   clc
+    adc #$80
+    bvs :+
+:
+    bra :+
+:   sei
+    rts
+.assert .hibyte(*) = .hibyte(branch_test_no_cross), error, "branch tests cross a page"
+.endproc
+
+.res $b0
+
 .proc test_page_cross_branches
     cli
     nop
