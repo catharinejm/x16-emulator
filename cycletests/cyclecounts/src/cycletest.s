@@ -361,7 +361,8 @@ write:
     sta HEADER,X
     lda PTR+1
     sbc STARTPTR+1
-    ora HEADER+1,X
+    clc
+    adc HEADER+1,X
     sta HEADER+1,X
 
     rts
@@ -493,11 +494,12 @@ ret:
     sec
     lda TIMESTART
     sbc VIA::t2l ;; subtract current timer value from previous
-    sta (PTR)
+    sta TIMESTART
     dec SKIP ;; while SKIP is > 0, don't increment PTR, effectively skipping this
              ;; measurement (only up to 127 skips i guess, but that's fine)
     bpl ret
     stz SKIP
+    sta (PTR) ;; time diff
     jsr incptr
     lda PC
     sta (PTR)
@@ -684,6 +686,8 @@ headerloop:
     lda #$a0
     sta WRPTR+1
     stz WRPTR
+    lda #1
+    sta $00
 
     ;; just do byte at a time
 wrloop:
@@ -759,10 +763,20 @@ pr:
     rts
 .endproc
 
+.bss
+BASE_OFFSET: .byte 0
+
 .code
 .proc test_mvn_mvp
     clc
     xce
+
+    lda #1
+    sta $00
+    lda $a000
+    sta BASE_OFFSET
+    lda PBANK
+    sta $00
 
     I16
     ldx #ABSADDR
@@ -780,7 +794,7 @@ mvn_pc:
     sec
     sbc #27 ;; subtract 25 cycles of overhead and 2 more bc we're going to add the unnormalized nop cycle count
     clc
-    adc $a003
+    adc BASE_OFFSET
     sta (PTR)
     jsr incptr
     lda #<mvn_pc
@@ -805,7 +819,7 @@ mvp_pc:
     sec
     sbc #27 ;; subtract 25 cycles of overhead and 2 more bc we're going to add the unnormalized nop cycle count
     clc
-    adc $a003
+    adc BASE_OFFSET
     sta (PTR)
     jsr incptr
     lda #<mvp_pc
