@@ -18,13 +18,13 @@ VIAACR: .byte 0
 PC: .addr 0
 
 ;; for native handler
-IRQ_TAIL_CYCLES = 72 ;; this many cycles from the point when VIA
+IRQ_TAIL_CYCLES = 71 ;; this many cycles from the point when VIA
                      ;; Timer 1 is restarted until control returns to
                      ;; the next instruction after the
-                     ;; interrupt. 34cyc in irqh_native + 37 cycles in
+                     ;; interrupt. 33cyc in irqh_native + 37 cycles in
                      ;; the Kernal + 1cyc so start the next instruction
 
-IRQ_TAIL_CYCLES_EMU = 24
+IRQ_TAIL_CYCLES_EMU = 23
 
 .data
 szWriting: .asciiz "Writing timings file..."
@@ -42,6 +42,7 @@ DECIMAL: .res 4 ;; 4 bytes to convert 3-byte size to decimal
 TEST_KIND: .byte 0
 SKIP: .byte 0
 DOBRK: .byte 0
+TIMESTART: .byte 0
 
 STARTPTR: .addr 0 ;; PTR at start of a timings run
 STARTPBANK: .byte 0
@@ -233,11 +234,22 @@ test_65C02: ;; or emulation
     inc SKIP
     jsr test_8bit
 
-    ldx #TK_65C02_LEN - HEADER
     lda TEST_KIND
     cmp #TK_65C02
-    beq :+
+    beq @0
+
+    tdc
+    lda #4
+    tcd
+    inc SKIP
+    jsr test_8bit
+
+    tdc
+    lda #0
+    tcd
     ldx #TK_65816_EMU_LEN - HEADER
+    bra :+
+@0: ldx #TK_65C02_LEN - HEADER
 :   jsr store_length
 
     lda #1
@@ -463,7 +475,7 @@ continue:
 
     stz VIA::t1ch ;; restart timer and clear interrupt flag. cycles after this insn determine timer length
     lda VIA::t2l  ;; 4cyc - store timer value for next subtraction. after branch for stable cycle difference
-    sta (PTR)     ;; 5cyc
+    sta TIMESTART ;; 4cyc
 
     rep #$30      ;; 3cyc - back to 16-bit for return
 pull_and_ret:
@@ -472,14 +484,14 @@ pull_and_ret:
     pla           ;; 5 cyc
 ret:
     rti           ;; 7 cyc
-.endproc ;; 34 cycles for return
+.endproc ;; 33 cycles for return
 .a8
 .i8
 
 .code
 .proc irqh_body
     sec
-    lda (PTR)
+    lda TIMESTART
     sbc VIA::t2l ;; subtract current timer value from previous
     sta (PTR)
     dec SKIP ;; while SKIP is > 0, don't increment PTR, effectively skipping this
@@ -510,6 +522,12 @@ coph_native := irqh_native::ret
     eor DOBRK ;; DOBRK will be set to $10 if we want to use BRK as the interrupt trigger
     bit #$10 ;; check BRK flag
     bne done
+
+    tdc
+    pha ;; only 8 bits but high byte is 0
+    lda #0
+    tcd
+
     jsr irqh_body
 
     lda $104,X
@@ -517,9 +535,12 @@ coph_native := irqh_native::ret
     lda $105,X
     sta PC+1
 
+    pla ;; dp
+    tcd ;; high byte still 0
+
     stz VIA::t1ch ;; restart timer and clear interrupt flag. cycles after this insn determine timer length
     lda VIA::t2l  ;; 4cyc - store timer value for next subtraction. after branch for stable cycle difference
-    sta (PTR)     ;; 5cyc
+    sta TIMESTART   ;; 4cyc
 
 done:
     plx           ;; 4cyc
