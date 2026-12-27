@@ -96,18 +96,18 @@ top:
     jsr absolute_y
     jsr accum
 
-    jsr direct
-    jsr direct_rmw
-    jsr direct_indx
-    jsr direct_ind
+    jsr zeropage
+    jsr zeropage_rmw
+    jsr zeropage_indx
+    jsr zeropage_ind
     ldy #0
-    jsr direct_indy
+    jsr zeropage_indy
     ldx #0
-    jsr direct_x
+    jsr zeropage_x
     ldx #0
-    jsr direct_x_rmw
+    jsr zeropage_x_rmw
     ldy #0
-    jsr direct_y
+    jsr zeropage_y
 
     jsr immed
     jsr implied
@@ -249,7 +249,7 @@ target:
 .endproc
 
 .code
-.proc direct
+.proc zeropage
     adc ZP
     and ZP
     bit ZP
@@ -270,7 +270,7 @@ target:
 .endproc
 
 .code
-.proc direct_rmw
+.proc zeropage_rmw
     asl ZP
     dec ZP
     inc ZP
@@ -283,7 +283,7 @@ target:
 .endproc
 
 .code
-.proc direct_indx
+.proc zeropage_indx
     adc (ZPPTR,X)
     and (ZPPTR,X)
     cmp (ZPPTR,X)
@@ -296,7 +296,7 @@ target:
 .endproc
 
 .code
-.proc direct_ind
+.proc zeropage_ind
     adc (ZPPTR)
     and (ZPPTR)
     cmp (ZPPTR)
@@ -309,7 +309,7 @@ target:
 .endproc
 
 .code
-.proc direct_indy
+.proc zeropage_indy
     adc (ZPPTR),Y
     and (ZPPTR),Y
     cmp (ZPPTR),Y
@@ -322,7 +322,7 @@ target:
 .endproc
 
 .code
-.proc direct_x
+.proc zeropage_x
     adc ZP,X
     and ZP,X
     bit ZP,X
@@ -339,7 +339,7 @@ target:
 .endproc
 
 .code
-.proc direct_x_rmw
+.proc zeropage_x_rmw
     asl ZP,X
     dec ZP,X
     inc ZP,X
@@ -350,7 +350,7 @@ target:
 .endproc
 
 .code
-.proc direct_y
+.proc zeropage_y
     ldx ZP, Y
     stx ZP, Y
     rts

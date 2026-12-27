@@ -683,13 +683,11 @@ static void run_test_group(struct test_group *group) {
     }
 }
 
-static void init_c816_batch(struct c816_batch *batch, char const *funcname,
-                            enum PENALTYFLAGS all_penalties,
-                            bool (*opcode_filter)(uint8_t, bool))
+static void init_c816_batch(struct c816_batch *batch, char const *funcname, bool (*opcode_filter)(uint8_t, bool))
 {
     memset(batch, 0, sizeof(*batch));
     batch->funcname = funcname;
-    batch->all_penalties = all_penalties;
+    batch->all_penalties = ALL_PENALTYFLAGS;
     batch->opcode_filter = opcode_filter;
     batch->emulation = (struct test_group){
         .funcname = funcname,
@@ -697,7 +695,7 @@ static void init_c816_batch(struct c816_batch *batch, char const *funcname,
         .e = true,
         .m = 1,
         .x = 1,
-        .all_penalties = all_penalties,
+        .all_penalties = ALL_PENALTYFLAGS,
         .opcode_filter = opcode_filter,
     };
     for (uint8_t mx = 0; mx < 4; mx++) {
@@ -707,7 +705,7 @@ static void init_c816_batch(struct c816_batch *batch, char const *funcname,
             .e = false,
             .m = mx >> 1,
             .x = mx & 1,
-            .all_penalties = all_penalties,
+            .all_penalties = ALL_PENALTYFLAGS,
             .opcode_filter = opcode_filter,
         };
     }
@@ -1230,7 +1228,6 @@ static void print_grouped_results(struct grouped_results *results, struct common
 
 struct test_init_values {
     char const *funcname;
-    enum PENALTYFLAGS all_penalties;
     bool (*opcode_filter)(uint8_t, bool);
 };
 
@@ -1241,83 +1238,83 @@ static bool is_interrupt_test(uint8_t opcode, bool is65c816) {
 }
 
 struct test_init_values all_c816_tests[] = {
-    { "absolute", PF_NONE | PF_BCD, abso_no_jmp },
-    { "absolute_jmp", PF_NONE, is_any_absolute},
-    { "absolute_jsr", PF_NONE, is_any_absolute },
-    { "absolute_rmw", PF_NONE, is_any_absolute },
-    { "absolute_indx_jmp", PF_NONE, is_any_absolute },
-    { "absolute_indx_jsr", PF_NONE, is_any_absolute },
-    { "absolute_ind_jml", PF_NONE, is_any_absolute },
-    { "absolute_ind_jmp", PF_NONE, is_any_absolute },
-    { "absolute_long", PF_NONE, is_any_absolute_long },
-    { "absolute_long_jml", PF_NONE, is_any_absolute_long },
-    { "absolute_long_jsl", PF_NONE, is_any_absolute_long },
-    { "absolute_long_x", PF_BCD | PF_INDEXPAGE, is_any_absolute_long },
-    { "absolute_x", PF_BCD | PF_INDEXPAGE, is_any_absolute },
-    { "absolute_x_rmw", PF_INDEXPAGE, is_any_absolute },
-    { "absolute_y", PF_BCD | PF_INDEXPAGE, is_any_absolute },
-    { "accum", PF_NONE, is_accum },
-    { "block_move", PF_NONE, is_block_move },
-    { "direct", PF_DPALIGN | PF_INDEXPAGE | PF_BCD, is_any_dp },
-    { "direct_rmw", PF_DPALIGN, is_any_dp },
-    { "direct_indx", PF_DPALIGN | PF_BCD, is_any_dp },
-    { "direct_ind", PF_DPALIGN | PF_BCD, is_any_dp },
-    { "direct_indy", PF_DPALIGN | PF_INDEXPAGE | PF_BCD, is_any_dp },
-    { "direct_long_indy", PF_DPALIGN | PF_BCD, is_any_dp },
-    { "direct_long_ind", PF_DPALIGN | PF_BCD, is_any_dp },
-    { "direct_x", PF_DPALIGN | PF_BCD, is_any_dp },
-    { "direct_x_rmw", PF_DPALIGN, is_any_dp },
-    { "direct_y", PF_DPALIGN | PF_BCD, is_any_dp },
-    { "immed", PF_BCD, is_immediate },
-    { "immed_rep_sep", PF_NONE, is_immediate },
-    { "implied", PF_NONE, is_implied },
-    { "interrupts", PF_NONE, is_interrupt_test },
-    { "stack_push_pull", PF_NONE, is_push_pull },
-    { "stack_pea", PF_NONE, is_immediate },
-    { "stack_pei", PF_DPALIGN, is_any_dp },
-    { "stack_per", PF_NONE, is_any_rel },
-    { "stack_rti", PF_NONE, is_rti },
-    { "stack_rts", PF_NONE, is_return },
-    { "stack_rtl", PF_NONE, is_rtl },
-    { "stack_rel", PF_NONE, is_any_stack_rel },
-    { "stack_rel_indy", PF_NONE, is_any_stack_rel },
-    { "relative_nottaken", PF_NONE, is_any_rel },
-    { "relative_taken", PF_NONE, is_any_rel },
-    { "relative_cross_page", PF_NONE, is_any_rel },
+    { "absolute", abso_no_jmp },
+    { "absolute_jmp", is_any_absolute},
+    { "absolute_jsr", is_any_absolute },
+    { "absolute_rmw", is_any_absolute },
+    { "absolute_indx_jmp", is_any_absolute },
+    { "absolute_indx_jsr", is_any_absolute },
+    { "absolute_ind_jml", is_any_absolute },
+    { "absolute_ind_jmp", is_any_absolute },
+    { "absolute_long", is_any_absolute_long },
+    { "absolute_long_jml", is_any_absolute_long },
+    { "absolute_long_jsl", is_any_absolute_long },
+    { "absolute_long_x", is_any_absolute_long },
+    { "absolute_x", is_any_absolute },
+    { "absolute_x_rmw", is_any_absolute },
+    { "absolute_y", is_any_absolute },
+    { "accum", is_accum },
+    { "block_move", is_block_move },
+    { "direct", is_any_dp },
+    { "direct_rmw", is_any_dp },
+    { "direct_indx", is_any_dp },
+    { "direct_ind", is_any_dp },
+    { "direct_indy", is_any_dp },
+    { "direct_long_indy", is_any_dp },
+    { "direct_long_ind", is_any_dp },
+    { "direct_x", is_any_dp },
+    { "direct_x_rmw", is_any_dp },
+    { "direct_y", is_any_dp },
+    { "immed", is_immediate },
+    { "immed_rep_sep", is_immediate },
+    { "implied", is_implied },
+    { "interrupts", is_interrupt_test },
+    { "stack_push_pull", is_push_pull },
+    { "stack_pea", is_immediate },
+    { "stack_pei", is_any_dp },
+    { "stack_per", is_any_rel },
+    { "stack_rti", is_rti },
+    { "stack_rts", is_return },
+    { "stack_rtl", is_rtl },
+    { "stack_rel", is_any_stack_rel },
+    { "stack_rel_indy", is_any_stack_rel },
+    { "relative_nottaken", is_any_rel },
+    { "relative_taken", is_any_rel },
+    { "relative_cross_page", is_any_rel },
 };
 
 static struct test_init_values all_c02_tests[] = {
-    { "absolute", PF_NONE | PF_BCD, abso_no_jmp },
-    { "absolute_jmp", PF_NONE, is_any_absolute},
-    { "absolute_jsr", PF_NONE, is_any_absolute },
-    { "absolute_rmw", PF_NONE, is_any_absolute },
-    { "absolute_indx_jmp", PF_NONE, is_any_absolute },
-    { "absolute_ind_jmp", PF_NONE, is_any_absolute },
-    { "absolute_x", PF_BCD | PF_INDEXPAGE, is_any_absolute },
-    { "absolute_x_rmw", PF_INDEXPAGE, is_any_absolute },
-    { "absolute_y", PF_BCD | PF_INDEXPAGE, is_any_absolute },
-    { "accum", PF_NONE, is_accum },
-    { "direct", PF_INDEXPAGE | PF_BCD, is_any_dp },
-    { "direct_rmw", PF_NONE, is_any_dp },
-    { "direct_indx", PF_BCD, is_any_dp },
-    { "direct_ind", PF_BCD, is_any_dp },
-    { "direct_indy", PF_INDEXPAGE | PF_BCD, is_any_dp },
-    { "direct_x", PF_BCD, is_any_dp },
-    { "direct_x_rmw", PF_NONE, is_any_dp },
-    { "direct_y", PF_BCD, is_any_dp },
-    { "immed", PF_BCD, is_immediate },
-    { "implied", PF_NONE, is_implied },
-    { "interrupts", PF_NONE, is_interrupt_test },
-    { "stack_push_pull", PF_NONE, is_push_pull },
-    { "stack_rti", PF_NONE, is_rti },
-    { "stack_rts", PF_NONE, is_return },
-    { "relative_nottaken", PF_NONE, is_any_rel },
-    { "relative_taken", PF_NONE, is_any_rel },
-    { "relative_cross_page", PF_NONE, is_any_rel },
-    { "rockwell_bit_manip", PF_NONE, is_rockwell },
-    { "rockwell_branch_nottaken", PF_NONE, is_rockwell },
-    { "rockwell_branch_taken", PF_NONE, is_rockwell },
-    { "rockwell_cross_page", PF_NONE, is_rockwell },
+    { "absolute", abso_no_jmp },
+    { "absolute_jmp", is_any_absolute},
+    { "absolute_jsr", is_any_absolute },
+    { "absolute_rmw", is_any_absolute },
+    { "absolute_indx_jmp", is_any_absolute },
+    { "absolute_ind_jmp", is_any_absolute },
+    { "absolute_x", is_any_absolute },
+    { "absolute_x_rmw", is_any_absolute },
+    { "absolute_y", is_any_absolute },
+    { "accum", is_accum },
+    { "zeropage", is_any_dp },
+    { "zeropage_rmw", is_any_dp },
+    { "zeropage_indx", is_any_dp },
+    { "zeropage_ind", is_any_dp },
+    { "zeropage_indy", is_any_dp },
+    { "zeropage_x", is_any_dp },
+    { "zeropage_x_rmw", is_any_dp },
+    { "zeropage_y", is_any_dp },
+    { "immed", is_immediate },
+    { "implied", is_implied },
+    { "interrupts", is_interrupt_test },
+    { "stack_push_pull", is_push_pull },
+    { "stack_rti", is_rti },
+    { "stack_rts", is_return },
+    { "relative_nottaken", is_any_rel },
+    { "relative_taken", is_any_rel },
+    { "relative_cross_page", is_any_rel },
+    { "rockwell_bit_manip", is_rockwell },
+    { "rockwell_branch_nottaken", is_rockwell },
+    { "rockwell_branch_taken", is_rockwell },
+    { "rockwell_cross_page", is_rockwell },
 };
 
 
@@ -1342,7 +1339,7 @@ static void run_c816_test(struct test_init_values init) {
     // oopsies batch is huge (~3.7M)... just make it static, it's single use anyway
     static struct c816_batch batch;
     // if (strcmp(init.funcname, "direct_indy")) return;
-    init_c816_batch(&batch, init.funcname, init.all_penalties, init.opcode_filter);
+    init_c816_batch(&batch, init.funcname, init.opcode_filter);
     run_c816_batch(&batch);
     validate_c816_batch(&batch);
 
@@ -1374,7 +1371,7 @@ static void run_c02_test(struct test_init_values init) {
                    // they're conceptually true
         .m = 1,
         .x = 1,
-        .all_penalties = init.all_penalties,
+        .all_penalties = ALL_PENALTYFLAGS & ~PF_DPALIGN,
         .opcode_filter = init.opcode_filter,
     };
 
@@ -1488,7 +1485,6 @@ int main() {
     }
     for (size_t i = 0; i < countof(all_c816_tests); i++) {
         struct test_init_values init = all_c816_tests[i];
-        init.all_penalties = ALL_PENALTYFLAGS;
         run_c816_test(init);
     }
 
@@ -1499,7 +1495,6 @@ int main() {
 
     for (size_t i = 0; i < countof(all_c02_tests); i++) {
         struct test_init_values init = all_c02_tests[i];
-        init.all_penalties = ALL_PENALTYFLAGS;
         run_c02_test(init);
     }
 
