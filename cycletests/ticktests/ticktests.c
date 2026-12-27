@@ -1,3 +1,4 @@
+#include <ctype.h>
 #include <errno.h>
 #include <string.h>
 #include <assert.h>
@@ -731,10 +732,7 @@ static void validate_test_group(struct test_group *group) {
             if (group->opcode_filter && !group->opcode_filter(opcode, group->is65c816)) {
                 optest->valid = false;
             }
-            else if ((batch->penalties & PF_BCD) && optable[opcode] != adc && optable[opcode] != sbc) {
-                optest->valid = false;
-            }
-            else if (memcmp(&group->attrs, &optest->attrs, sizeof(group->attrs)) && opcode != 0xFB /* xce */) {
+            else if (memcmp(&group->attrs, &optest->attrs, sizeof(group->attrs)) && optable[opcode] != xce) {
                 $OUTPUT = stderr;
                 logln("instruction test's attributes do not match its group's");
                 log("group attrs:\n\t");
@@ -1054,18 +1052,43 @@ static void print_grouped_results(struct grouped_results *results, struct common
     }
     char const **mnemonics = is65c816 ? mnemonics_c816 : mnemonics_c02;
     while (results) {
-        uint8_t opcode = results->opcodes[0];
         uint8_t alphabetical_opcodes[256] = {};
         memcpy(alphabetical_opcodes, results->opcodes, results->num_opcodes);
         qsort_r(alphabetical_opcodes, results->num_opcodes, 1, compare_opcode, mnemonics);
 
-        log("%s (", funcname);
-        for (size_t i = 0; i < results->num_opcodes; i++) {
-            uint8_t opcode = alphabetical_opcodes[i];
-            log("%.*s", is_rockwell(opcode, is65c816) ? 4 : 3, mnemonics[opcode]);
-            if (i+1 < results->num_opcodes) log(", ");
+        uint8_t opcode = alphabetical_opcodes[0];
+        {
+            char line[32];
+            size_t len = 0;
+            int32_t ea;
+            TESTPROG[0] = opcode;
+            TESTPROG[1] = 0x34;
+            TESTPROG[2] = 0x12;
+            TESTPROG[3] = 0xab;
+            regs.is65c816 = is65c816;
+            regs.e = 1;
+            uint8_t status = ((uint8_t)attrs->m << 5) | ((uint8_t)attrs->x << 4);
+            regs.status = status;
+            disasm(0, 0, TESTPROG, line, sizeof(line)-1, 0, status, &ea);
+            len = strnlen(line, sizeof(line)-1);
+            while(len && line[len-1] == ' ') len--;
+            for (size_t i = 3; i < len; i++) line[i] = toupper(line[i]);
+
+            bool has_arg = len > 4; // instruction has an argument
+            log ("%s: ", funcname);
+            if (has_arg) {
+                log("%.*s", (int)len, line);
+                if (results->num_opcodes > 1) log(" /// ");
+            }
+            if (results->num_opcodes > 1 || !has_arg) {
+                for (size_t i = 0; i < results->num_opcodes; i++) {
+                    uint8_t opcode = alphabetical_opcodes[i];
+                    log("%.*s", is_rockwell(opcode, is65c816) ? 4 : 3, mnemonics[opcode]);
+                    if (i+1 < results->num_opcodes) log(", ");
+                }
+            }
+            logln("");
         }
-        logln(")");
         log("%s /// ", attrs_str(attrs));
         // special case branches because there's no penalty flags for them
         if (is_branch(opcode, is65c816)) {
@@ -1075,7 +1098,7 @@ static void print_grouped_results(struct grouped_results *results, struct common
                 log("1 relevant penalty: TAKEN");
             }
             else {
-                log("2 relevant penalties: TAKEN");
+                log("%d relevant penalt%s: TAKEN", attrs->e ? 2 : 1, attrs->e ? "ies" : "y");
                 if (attrs->e)
                     log(", CROSSPAGE");
                 else
@@ -1159,6 +1182,8 @@ static void print_grouped_results(struct grouped_results *results, struct common
                         logln("READ  ID%c (PC+%d)", addroff == 1 ? 'L' : 'H', addroff);
                     else if (is_any_dp(opcode, is65c816))
                         logln("READ  DO  (PC+%d)", addroff);
+                    else if (is_any_stack_rel(opcode, is65c816))
+                        logln("READ  SO  (PC+%d)", addroff);
                     else if (is_block_move(opcode, is65c816))
                         logln("READ  %cDB (PC+%d)", addroff == 1 ? 'D' : 'S', addroff);
                     else if (is_any_rel(opcode, is65c816))
