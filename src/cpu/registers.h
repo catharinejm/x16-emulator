@@ -27,11 +27,11 @@ struct regs
     LOW_HIGH_UNION(x, xl, xh);
     LOW_HIGH_UNION(y, yl, yh);
 
-    uint16_t dp;
-    uint16_t sp;
+    LOW_HIGH_UNION(dp, dpl, dph);
+    LOW_HIGH_UNION(sp, spl, sph);
 
     uint8_t db;
-    uint16_t pc;
+    LOW_HIGH_UNION(pc, pcl, pch);
     uint8_t k;
 
     uint8_t status;
