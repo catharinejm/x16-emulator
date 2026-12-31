@@ -724,6 +724,26 @@ static void tick_abs_address() {
     tick(&addrbuf.hi8);
 }
 
+static void run_standard_op() { // alu, rmw, load, store
+    // Called with data address set up
+    if (is_alu(opcode, regs.is65c816) || is_load(opcode, regs.is65c816) || is_rmw(opcode, regs.is65c816)) {
+        set_data_read();
+        tick_data();
+    }
+
+    optable[opcode]();
+
+    if (is_rmw(opcode, regs.is65c816)) {
+        io_cycle();
+        set_data_write();
+        tick_data_hi_lo();
+    }
+    else if (is_store(opcode, regs.is65c816)) {
+        set_data_write();
+        tick_data();
+    }
+}
+
 void absl() { // absolute long
     tick_abs_address();
 
@@ -746,16 +766,7 @@ void absl() { // absolute long
     }
 
     setup_address(addrbuf.addr, addrbuf.bank);
-    if (is_alu(opcode, regs.is65c816) || is_load(opcode, regs.is65c816)) {
-        set_data_read();
-        tick_data();
-    }
-    optable[opcode]();
-    if (is_store(opcode, regs.is65c816)) {
-        set_data_write();
-        tick_data();
-    }
-
+    run_standard_op();
 }
 
 void abslx() {  // absolute long, X
@@ -767,17 +778,7 @@ void abslx() {  // absolute long, X
     addrbuf._z = 0;
 
     setup_address(addrbuf.addr, addrbuf.bank);
-    if (is_alu(opcode, regs.is65c816) || is_load(opcode, regs.is65c816)) {
-        set_data_read();
-        tick_data();
-    }
-
-    optable[opcode]();
-
-    if (is_store(opcode, regs.is65c816)) {
-        set_data_write();
-        tick_data();
-    }
+    run_standard_op();
 }
 
 void abso() { //absolute
@@ -799,28 +800,10 @@ void abso() { //absolute
     }
 
     setup_address(addrbuf.val16, regs.db);
-
-    if (is_alu(opcode, regs.is65c816) || is_load(opcode, regs.is65c816) || is_rmw(opcode, regs.is65c816)) {
-        set_data_read();
-        tick_data();
-    }
-
-    optable[opcode]();
-
-    if (is_rmw(opcode, regs.is65c816)) {
-        io_cycle();
-        set_data_write();
-        tick_data_hi_lo();
-    }
-    else if (is_store(opcode, regs.is65c816)) {
-        set_data_write();
-        tick_data();
-    }
+    run_standard_op();
 }
 
 static void abs_index(union VariableWidth index) {
-    tick_abs_address();
-
     union Address24 offset = { .addr = addrbuf.offset + index.lo8 };
     addrbuf.offset = offset.offset;
     setup_address(addrbuf.addr, regs.db);
@@ -830,28 +813,18 @@ static void abs_index(union VariableWidth index) {
         setup_address(addrbuf.addr, regs.db);
     }
 
-    if (!is_store(opcode, regs.is65c816)) {
-        set_data_read();
-        tick_data();
-    }
-    optable[opcode]();
-    if (is_rmw(opcode, regs.is65c816)) {
-        io_cycle();
-        set_data_write();
-        tick_data_hi_lo();
-    }
-    else if (is_store(opcode, regs.is65c816)) {
-        set_data_write();
-        tick_data();
-    }
 }
 
 void absx() { //absolute,X
+    tick_abs_address();
     abs_index(regs.x);
+    run_standard_op();
 }
 
 void absy() { //absolute,Y
+    tick_abs_address();
     abs_index(regs.y);
+    run_standard_op();
 }
 
 void acc() { //accumulator
@@ -906,10 +879,7 @@ void imp() { unimplemented(); } //implied
 void imp8() { unimplemented(); } // brk / cop / wdm & some 65C02 NOPs
 
 void ind() {  //indirect - used for jmp, which assumes the pointer is in bank 0!
-    set_program_read();
-    tick(&addrbuf.lo8);
-    incr_program_address();
-    tick(&addrbuf.hi8);
+    tick_abs_address();
 
     setup_address(addrbuf.val16, 0);
     set_data_read();
@@ -918,20 +888,102 @@ void ind() {  //indirect - used for jmp, which assumes the pointer is in bank 0!
     tick(&regs.pch);
 }
 
-void ind0() { unimplemented(); } // (zp)
+static void base_dp_addr() {
+    set_program_read();
+    addrbuf.val16 = 0;
+    tick(&addrbuf.lo8);
+    if (regs.dp & 0xFF) io_cycle();
+    addrbuf.val16 += regs.dp;
+}
+
+static void dp_ind_addr() {
+    setup_address(addrbuf.addr, 0);
+    set_data_read();
+    tick(&addrbuf.lo8);
+    address_pins++; // stay in bank 0
+    tick(&addrbuf.hi8);
+}
+
+void ind0() { // (zp)
+    base_dp_addr();
+    dp_ind_addr();
+    run_standard_op();
+}
+
 void ind0p() { unimplemented(); } // (zp) used by PEI, which doesn't do wraparound calculations
-void indl0() { unimplemented(); } // [dp]
-void indly() { unimplemented(); } // [dp],Y
-void indx() { unimplemented(); } // (indirect,X)
-void indy() { unimplemented(); } // (indirect),Y
+
+static void dp_ind_long(uint16_t offset) {
+    base_dp_addr();
+    dp_ind_addr();
+    address_pins++;
+    tick(&addrbuf.bank);
+    addrbuf.as_int += offset;
+    addrbuf._z = 0;
+    setup_address(addrbuf.addr, addrbuf.bank);
+    run_standard_op();
+}
+
+void indl0() { // [dp]
+    dp_ind_long(0);
+}
+
+void indly() { // [dp],Y
+    dp_ind_long(regs.y)
+}
+
+static void dp_add_offset(union VariableWidth offset) {
+    io_cycle();
+    // wrap at page boundaries in emulation mode if .DP is page aligned
+    if (regs.e && (regs.dp & 0xFF) == 0)
+        addrbuf.lo8 += offset.lo8;
+    else
+        addrbuf.addr += offset.val16;
+}
+
+void indx() { // (indirect,X)
+    base_dp_addr();
+
+    dp_add_offset(regs.x);
+
+    dp_ind_addr();
+
+    setup_address(addrbuf.addr, regs.db);
+    run_standard_op();
+}
+
+void indy() { // (indirect),Y
+    base_dp_addr();
+    dp_ind_addr();
+
+    abs_index(regs.y);
+    run_standard_op();
+}
+
 void rel() { unimplemented(); } //relative for branch ops (8-bit immediate value, sign-extended)
 void rel16() { unimplemented(); } //relative for PER and BRL (16-bit immediate value)
 void sr() { unimplemented(); } // absolute,S
 void sridy() { unimplemented(); } // (indirect,S),Y
-void zp() { unimplemented(); } // zero-page
+
+void zp() { // zero-page
+    base_dp_addr();
+    setup_address(addrbuf.val16, 0);
+    run_standard_op();
+}
+
 void zprel() { unimplemented(); } // zero-page, relative for branch ops (8-bit immediatel value, sign-extended) - only used for the 65C02's Rockwell extensions
-void zpx() { unimplemented(); } //zero-page,X
-void zpy() { unimplemented(); } //zero-page,Y
+void zpx() { //zero-page,X
+    base_dp_addr();
+    dp_add_offset(regs.x);
+    setup_address(addrbuf.addr, 0);
+    run_standard_op();
+}
+
+void zpy() { //zero-page,Y
+    base_dp_addr();
+    dp_add_offset(regs.y);
+    setup_address(addrbuf.addr, 0);
+    run_standard_op();
+}
 
 
 
