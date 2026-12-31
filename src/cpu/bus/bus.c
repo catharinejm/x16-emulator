@@ -54,19 +54,15 @@ union __attribute__((transparent_union)) VariableWidthP {
     union VariableWidth *ptr;
 };
 
-union VariableWidth addrbuf_reg;
+static union VariableWidth addrbuf_reg;
 #define addrbuf addrbuf_reg.val16
 #define addrbufl addrbuf_reg.lo8
 #define addrbufh addrbuf_reg.hi8
 
-union VariableWidth databuf;
+static union VariableWidth databuf;
 // #define databuf databuf_reg.val16
 // #define databufl databuf_reg.lo8
 // #define databufh databuf_reg.hi8
-
-union VariableWidth alu_output;
-
-uint8_t blackhole;
 
 typedef bool pin_t;
 
@@ -163,6 +159,17 @@ static void tick(uint8_t *data) {
 static inline void incr_data_address() {
     address_pins++;
     if (address_pins == 0) bank_pins++;
+}
+
+static inline void decr_data_address() {
+    if (address_pins == 0) bank_pins--;
+    address_pins--;
+}
+
+static inline void io_cycle() {
+    static uint8_t blackhole;
+    set_invalid_read();
+    tick(&blackhole);
 }
 
 static inline void decsp() {
@@ -319,46 +326,6 @@ void step_cpu() {
 
     switch (insn_address_modes[opcode]) {
     case ADDR_ABS: {
-        set_program_read(); // for next two ticks
-        setup_address(regs.pc++, regs.k);
-        tick(&addrbufl);
-        setup_address(regs.pc++, regs.k);
-        tick(&addrbufh);
-
-        if (is_jmp(opcode, regs.is65c816)) {
-            regs.pc = addrbuf;
-        }
-        else if (is_jsr(opcode, regs.is65c816)) {
-            set_invalid_read();
-            tick(&blackhole);
-
-            push(&regs.pch);
-            push(&regs.pcl);
-
-            regs.pc = addrbuf;
-        }
-        else if (is_alu(opcode, regs.is65c816) || is_load(opcode, regs.is65c816)) {
-            setup_address(addrbuf, regs.db);
-            set_data_read();
-            tick(&databuf.lo8);
-            if (is_16bit(opcode, regs.is65c816, regs.status)) {
-                incr_data_address();
-                tick(&databuf.hi8);
-            }
-            optable[opcode]();
-        }
-        else if (is_store(opcode, regs.is65c816)) {
-            optable[opcode]();
-            setup_address(addrbuf, regs.db);
-            set_data_write();
-            tick(&databuf.lo8);
-            if (is_16bit(opcode, regs.is65c816, regs.status)) {
-                incr_data_address();
-                tick(&databuf.hi8);
-            }
-        }
-        else
-            unreachable("opcode = %02hhx", opcode);
         break;
     }
     default:
@@ -461,7 +428,11 @@ void ora() {
     bitop(&regs.c, A_IS_WIDE, BIT_OR, &regs.status);
 }
 
-void asl() { unimplemented(); }
+void asl() {
+    regs.status &= ~C_flag;
+    rol();
+}
+
 void bcc() { unimplemented(); }
 void bcs() { unimplemented(); }
 void beq() { unimplemented(); }
@@ -477,22 +448,52 @@ void cld() { unimplemented(); }
 void cli() { unimplemented(); }
 void clv() { unimplemented(); }
 void cop() { unimplemented(); }
-void dec() { unimplemented(); }
+
+enum INCDEC {
+    DEC = -1,
+    INC = 1,
+};
+
+static void incdec(bool is_16bit, enum INCDEC op) {
+    uint8_t n = 0;
+    uint8_t z = 0;
+    if (is_16bit) {
+        databuf.val16 += op;
+        n = databuf.val16 >> 15;
+        z = !databuf.val16;
+    }
+    else {
+        databuf.lo8 += op;
+        n = databuf.lo8 >> 7;
+        z = !databuf.lo8;
+    }
+    regs.status &= ~(N_flag | Z_flag);
+    regs.status |= (n << N_shift) | (z << Z_shift);
+}
+
+void dec() {
+    incdec(A_IS_WIDE, DEC);
+}
+
 void dex() { unimplemented(); }
 void dey() { unimplemented(); }
-void inc() { unimplemented(); }
+
+void inc() {
+    incdec(A_IS_WIDE, INC);
+}
+
 void inx() { unimplemented(); }
 void iny() { unimplemented(); }
-void jml() { unimplemented(); }
-void jmp() { unimplemented(); }
-void jsl() { unimplemented(); }
-void jsr() { unimplemented(); }
+void jml() { unimplemented(); } // these are not implemented
+void jmp() { unimplemented(); } // these are not implemented
+void jsl() { unimplemented(); } // these are not implemented
+void jsr() { unimplemented(); } // these are not implemented
 
 void lda() {
     if (A_IS_WIDE)
         regs.c = databuf.val16;
     else
-        regs.a = databuf.val8;
+        regs.a = databuf.lo8;
 }
 
 void ldx() {
@@ -509,7 +510,11 @@ void ldy() {
         regs.yl = databuf.lo8;
 }
 
-void lsr() { unimplemented(); }
+void lsr() {
+    regs.status &= ~C_flag;
+    ror();
+}
+
 void mvn() { unimplemented(); }
 void mvp() { unimplemented(); }
 void nop() { unimplemented(); }
@@ -530,8 +535,49 @@ void plp() { unimplemented(); }
 void plx() { unimplemented(); }
 void ply() { unimplemented(); }
 void rep() { unimplemented(); }
-void rol() { unimplemented(); }
-void ror() { unimplemented(); }
+
+void rol() {
+    uint8_t c = 0;
+    uint8_t z = 0;
+    uint8_t n = 0;
+    if (A_IS_WIDE) {
+        c = databuf.val16 >> 15;
+        databuf.val16 <<= 1;
+        z = !databuf.val16;
+        n = databuf.val16 >> 15;
+    }
+    else {
+        c = databuf.lo8 >> 7;
+        databuf.lo8 <<= 1;
+        z = !databuf.lo8;
+        n = databuf.lo8 >> 7;
+    }
+    databuf.lo8 |= regs.status & C_flag;
+    regs.status &= ~(N_flag | Z_flag | C_flag);
+    regs.status |= (n << N_shift) | (z << Z_shift) | (c << C_shift);
+}
+
+void ror() {
+    uint8_t c = 0;
+    uint8_t z = 0;
+    uint8_t n = 0;
+    c = databuf.lo8 & 1;
+    if (A_IS_WIDE) {
+        databuf.val16 >>= 1;
+        databuf.val16 |= (uint16_t)regs.status << 15;
+        z = !databuf.val16;
+        n = databuf.val16 >> 15;
+    }
+    else {
+        databuf.lo8 >>= 1;
+        databuf.lo8 |= regs.status << 7;
+        z = !databuf.lo8;
+        n = databuf.lo8 >> 7;
+    }
+    regs.status &= ~(N_flag | Z_flag | C_flag);
+    regs.status |= (n << N_shift) | (z << Z_shift) | (c << C_shift);
+}
+
 void rti() { unimplemented(); }
 void rtl() { unimplemented(); }
 void rts() { unimplemented(); }
@@ -570,8 +616,35 @@ void tay() { unimplemented(); }
 void tcd() { unimplemented(); }
 void tcs() { unimplemented(); }
 void tdc() { unimplemented(); }
-void trb() { unimplemented(); }
-void tsb() { unimplemented(); }
+
+void trb() {
+    uint8_t z = 0;
+    if (A_IS_WIDE) {
+        z = !(regs.c & databuf.val16);
+        databuf.val16 &= ~regs.c;
+    }
+    else {
+        z = !(regs.a & databuf.lo8);
+        databuf.lo8 &= ~regs.a;
+    }
+    regs.status &= ~Z_flag;
+    regs.status |= z << Z_shift;
+}
+
+void tsb() {
+    uint8_t z = 0;
+    if (A_IS_WIDE) {
+        z = !(regs.c & databuf.val16);
+        databuf.val16 |= regs.c;
+    }
+    else {
+        z = !(regs.a & databuf.lo8);
+        databuf.lo8 |= regs.a;
+    }
+    regs.status &= ~Z_flag;
+    regs.status |= z << Z_shift;
+}
+
 void tsc() { unimplemented(); }
 void tsx() { unimplemented(); }
 void txa() { unimplemented(); }
@@ -583,6 +656,94 @@ void wai() { unimplemented(); }
 void wdm() { unimplemented(); }
 void xba() { unimplemented(); }
 void xce() { unimplemented(); }
+
+// addr modes
+void absl() { unimplemented(); } // absolute long
+void abslx() { unimplemented(); } // absolute long, X
+
+void abso() { //absolute
+    set_program_read(); // for next two ticks
+    setup_address(regs.pc++, regs.k);
+    tick(&addrbufl);
+    setup_address(regs.pc++, regs.k);
+    tick(&addrbufh);
+
+    if (is_jmp(opcode, regs.is65c816)) {
+        regs.pc = addrbuf;
+        return;
+    }
+
+    if (is_jsr(opcode, regs.is65c816)) {
+        io_cycle();
+
+        push(&regs.pch);
+        push(&regs.pcl);
+
+        regs.pc = addrbuf;
+        return;
+    }
+
+    if (is_alu(opcode, regs.is65c816) || is_load(opcode, regs.is65c816) || is_rmw(opcode, regs.is65c816)) {
+        setup_address(addrbuf, regs.db);
+        set_data_read();
+        tick(&databuf.lo8);
+        if (is_16bit(opcode, regs.is65c816, regs.status)) {
+            incr_data_address();
+            tick(&databuf.hi8);
+        }
+    }
+
+    optable[opcode]();
+
+    if (is_rmw(opcode, regs.is65c816)) {
+        io_cycle();
+        set_data_write();
+        if (is_16bit(opcode, regs.is65c816, regs.status)) {
+            tick(&databuf.hi8);
+            decr_data_address();
+        }
+        tick(&databuf.lo8);
+    }
+    else if (is_store(opcode, regs.is65c816)) {
+        setup_address(addrbuf, regs.db);
+        set_data_write();
+        tick(&databuf.lo8);
+        if (is_16bit(opcode, regs.is65c816, regs.status)) {
+            incr_data_address();
+            tick(&databuf.hi8);
+        }
+    }
+}
+
+void absx() { unimplemented(); } //absolute,X
+void absy() { unimplemented(); } //absolute,Y
+void acc() { unimplemented(); } //accumulator
+void aindl() { unimplemented(); } // [addr]    uint16_t eahelp, eahelp2
+void ainx() { unimplemented(); } // absolute indexed branch
+void bmv() { unimplemented(); } // block move
+void imm16() { unimplemented(); }
+void imm8() { unimplemented(); }
+void immm() { unimplemented(); } //immediate, 16bit if M = 0
+void immx() { unimplemented(); } //immediate, 16bit if X = 0
+void imp() { unimplemented(); } //implied
+void imp8() { unimplemented(); } // brk / cop / wdm & some 65C02 NOPs
+void ind() { unimplemented(); } //indirect - used for jmp, which assumes the pointer is in bank 0!
+void ind0() { unimplemented(); } // (zp)
+void ind0p() { unimplemented(); } // (zp) used by PEI, which doesn't do wraparound calculations
+void indl0() { unimplemented(); } // [dp]
+void indly() { unimplemented(); } // [dp],Y
+void indx() { unimplemented(); } // (indirect,X)
+void indy() { unimplemented(); } // (indirect),Y
+void rel() { unimplemented(); } //relative for branch ops (8-bit immediate value, sign-extended)
+void rel16() { unimplemented(); } //relative for PER and BRL (16-bit immediate value)
+void sr() { unimplemented(); } // absolute,S
+void sridy() { unimplemented(); } // (indirect,S),Y
+void zp() { unimplemented(); } // zero-page
+void zprel() { unimplemented(); } // zero-page, relative for branch ops (8-bit immediatel value, sign-extended) - only used for the 65C02's Rockwell extensions
+void zpx() { unimplemented(); } //zero-page,X
+void zpy() { unimplemented(); } //zero-page,Y
+
+
 
 int main() {
     return 0;
