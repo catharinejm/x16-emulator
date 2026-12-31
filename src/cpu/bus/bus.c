@@ -529,8 +529,34 @@ void lsr() {
     ror();
 }
 
-void mvn() { unimplemented(); }
-void mvp() { unimplemented(); }
+static void block_move_step() {
+    uint8_t dba = addrbuf.lo8;
+    uint8_t sba = addrbuf.hi8;
+    setup_address(regs.x, sba);
+    set_data_read();
+    uint8_t byte;
+    tick(&byte);
+    setup_address(regs.y, dba);
+    set_data_write();
+    tick(&byte);
+    io_cycle();
+    io_cycle();
+}
+
+void mvn() {
+    block_move_step();
+    regs.c--;
+    regs.x++;
+    regs.y++;
+}
+
+void mvp() {
+    block_move_step();
+    regs.c--;
+    regs.x--;
+    regs.y--;
+}
+
 void nop() { unimplemented(); }
 void pea() { unimplemented(); }
 void pei() { unimplemented(); }
@@ -827,7 +853,16 @@ void absx() { //absolute,X
 void absy() { //absolute,Y
     abs_index(regs.y);
 }
-void acc() { unimplemented(); } //accumulator
+
+void acc() { //accumulator
+    io_cycle();
+    databuf.val16 = regs.c;
+    optable[opcode]();
+    if (A_IS_WIDE)
+        regs.c = databuf.val16;
+    else
+        regs.a = databuf.lo8;
+}
 
 void aindl() {  // [addr]    uint16_t eahelp, eahelp2
     ind();
@@ -857,7 +892,12 @@ void ainx() {  // absolute indexed branch
     regs.pc--;
 }
 
-void bmv() { unimplemented(); } // block move
+void bmv() { // block move
+    tick_abs_address(); // not really address, but lo8 will be dest bank and hi8 will be source bank
+    optable[opcode]();
+    if (regs.c < 0xFFFF) regs.pc -= 3; // rerun this instruction until .C rolls over to $FFFF
+}
+
 void imm16() { unimplemented(); }
 void imm8() { unimplemented(); }
 void immm() { unimplemented(); } //immediate, 16bit if M = 0
