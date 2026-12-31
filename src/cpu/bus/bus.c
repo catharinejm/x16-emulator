@@ -54,15 +54,8 @@ union __attribute__((transparent_union)) VariableWidthP {
     union VariableWidth *ptr;
 };
 
-static union VariableWidth addrbuf_reg;
-#define addrbuf addrbuf_reg.val16
-#define addrbufl addrbuf_reg.lo8
-#define addrbufh addrbuf_reg.hi8
-
+static union VariableWidth addrbuf;
 static union VariableWidth databuf;
-// #define databuf databuf_reg.val16
-// #define databufl databuf_reg.lo8
-// #define databufh databuf_reg.hi8
 
 typedef bool pin_t;
 
@@ -154,6 +147,11 @@ static void tick(uint8_t *data) {
     else {
         write6502(address_pins, bank_pins, *data);
     }
+}
+
+static inline void incr_program_address() {
+    address_pins++;
+    regs.pc++;
 }
 
 static inline void incr_data_address() {
@@ -320,19 +318,12 @@ static void carry_adder16(uint16_t *lhs, uint16_t rhs, uint8_t *status)
 void step_cpu() {
     assert(regs.is65c816);
     // if (has_irq) do_irq();
-    setup_address(regs.pc++, regs.k);
+    setup_address(regs.pc, regs.k);
     set_opcode_read();
     tick(&opcode);
+    incr_program_address();
 
-    switch (insn_address_modes[opcode]) {
-    case ADDR_ABS: {
-        break;
-    }
-    default:
-        logln("Unimplemented instruction: %s %s", insn_mnemonics[opcode], address_mode_strs[opcode]);
-        exit(1);
-    }
-
+    addrtable[opcode]();
 }
 
 void adc() {
@@ -663,28 +654,29 @@ void abslx() { unimplemented(); } // absolute long, X
 
 void abso() { //absolute
     set_program_read(); // for next two ticks
-    setup_address(regs.pc++, regs.k);
-    tick(&addrbufl);
-    setup_address(regs.pc++, regs.k);
-    tick(&addrbufh);
+    tick(&addrbuf.lo8);
+    union VariableWidth jsr_pc = { .val16 = regs.pc };
+    incr_program_address();
+    tick(&addrbuf.hi8);
 
     if (is_jmp(opcode, regs.is65c816)) {
-        regs.pc = addrbuf;
+        regs.pc = addrbuf.val16;
         return;
     }
 
     if (is_jsr(opcode, regs.is65c816)) {
         io_cycle();
 
-        push(&regs.pch);
-        push(&regs.pcl);
+        push(&jsr_pc.hi8);
+        push(&jsr_pc.lo8);
 
-        regs.pc = addrbuf;
+        regs.pc = addrbuf.val16;
         return;
     }
 
+    setup_address(addrbuf.val16, regs.db);
+
     if (is_alu(opcode, regs.is65c816) || is_load(opcode, regs.is65c816) || is_rmw(opcode, regs.is65c816)) {
-        setup_address(addrbuf, regs.db);
         set_data_read();
         tick(&databuf.lo8);
         if (is_16bit(opcode, regs.is65c816, regs.status)) {
@@ -705,7 +697,6 @@ void abso() { //absolute
         tick(&databuf.lo8);
     }
     else if (is_store(opcode, regs.is65c816)) {
-        setup_address(addrbuf, regs.db);
         set_data_write();
         tick(&databuf.lo8);
         if (is_16bit(opcode, regs.is65c816, regs.status)) {
@@ -718,8 +709,34 @@ void abso() { //absolute
 void absx() { unimplemented(); } //absolute,X
 void absy() { unimplemented(); } //absolute,Y
 void acc() { unimplemented(); } //accumulator
-void aindl() { unimplemented(); } // [addr]    uint16_t eahelp, eahelp2
-void ainx() { unimplemented(); } // absolute indexed branch
+
+void aindl() {  // [addr]    uint16_t eahelp, eahelp2
+    ind();
+    // at end if ind() we're in data read, with address pointing to hi byte of address in bank 0
+    address_pins++;
+    tick(&regs.k);
+}
+
+void ainx() {  // absolute indexed branch
+    set_program_read();
+    tick(&addrbuf.lo8);
+    if (is_jsr(opcode, regs.is65c816)) {
+        push(&regs.pch);
+        push(&regs.pcl);
+    }
+    incr_program_address();
+    tick(&addrbuf.hi8);
+
+    io_cycle();
+
+    addrbuf.val16 += regs.x;
+    setup_address(addrbuf.val16, regs.k);
+    set_program_read();
+    tick(&regs.pcl);
+    address_pins++; // don't use incr_program_address(), it increments pc
+    tick(&regs.pch);
+}
+
 void bmv() { unimplemented(); } // block move
 void imm16() { unimplemented(); }
 void imm8() { unimplemented(); }
@@ -727,7 +744,20 @@ void immm() { unimplemented(); } //immediate, 16bit if M = 0
 void immx() { unimplemented(); } //immediate, 16bit if X = 0
 void imp() { unimplemented(); } //implied
 void imp8() { unimplemented(); } // brk / cop / wdm & some 65C02 NOPs
-void ind() { unimplemented(); } //indirect - used for jmp, which assumes the pointer is in bank 0!
+
+void ind() {  //indirect - used for jmp, which assumes the pointer is in bank 0!
+    set_program_read();
+    tick(&addrbuf.lo8);
+    incr_program_address();
+    tick(&addrbuf.hi8);
+
+    setup_address(addrbuf.val16, 0);
+    set_data_read();
+    tick(&regs.pcl);
+    address_pins++; // wrap around within bank 0
+    tick(&regs.pch);
+}
+
 void ind0() { unimplemented(); } // (zp)
 void ind0p() { unimplemented(); } // (zp) used by PEI, which doesn't do wraparound calculations
 void indl0() { unimplemented(); } // [dp]
