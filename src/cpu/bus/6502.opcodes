@@ -1,0 +1,193 @@
+; *******************************************************************************************
+; *******************************************************************************************
+;
+;		File:		6502.opcodes
+;		Date:		3rd September 2019
+;		Purpose:	Descriptor file, standard 6502 opcodes
+;		Author:		Paul Robson (paul@robson.org.uk)
+;
+; *******************************************************************************************
+; *******************************************************************************************
+
+adc abso alu 4 $6d
+adc absx alu 4 $7d
+adc absy alu 4 $79
+adc immm alu 2 $69
+adc indx alu 6 $61
+adc indy alu 5 $71
+adc zp   alu 3 $65
+adc zpx  alu 4 $75
+
+and abso alu 4 $2d
+and absx alu 4 $3d
+and absy alu 4 $39
+and immm alu 2 $29
+and indx alu 6 $21
+and indy alu 5 $31
+and zp   alu 3 $25
+and zpx  alu 4 $35
+
+asl abso rmw 6 $0e
+asl absx rmw 6 $1e
+asl acc  alu 2 $0a
+asl zp   rmw 5 $06
+asl zpx  rmw 6 $16
+
+bcc rel  br 2 $90
+bcs rel  br 2 $b0
+beq rel  br 2 $f0
+bmi rel  br 2 $30
+bne rel  br 2 $d0
+bpl rel  br 2 $10
+bvc rel  br 2 $50
+bvs rel  br 2 $70
+
+brk imp8 int 7 $00
+
+bit abso alu 4 $2c
+bit zp   alu 3 $24
+
+clc imp  st 2 $18
+cld imp  st 2 $d8
+cli imp  st 2 $58
+clv imp  st 2 $b8
+
+cmp abso alu 4 $cd
+cmp absx alu 4 $dd
+cmp absy alu 4 $d9
+cmp immm alu 2 $c9
+cmp indx alu 6 $c1
+cmp indy alu 5 $d1
+cmp zp   alu 3 $c5
+cmp zpx  alu 4 $d5
+
+cpx abso alux 4 $ec
+cpx immx alux 2 $e0
+cpx zp   alux 3 $e4
+
+cpy abso aluy 4 $cc
+cpy immx aluy 2 $c0
+cpy zp   aluy 3 $c4
+
+dec abso rmw 6 $ce
+dec absx rmw 6 $de
+dec zp   rmw 5 $c6
+dec zpx  rmw 6 $d6
+
+dex imp  alux 2 $ca
+dey imp  aluy 2 $88
+
+eor abso alu 4 $4d
+eor absx alu 4 $5d
+eor absy alu 4 $59
+eor immm alu 2 $49
+eor indx alu 6 $41
+eor indy alu 5 $51
+eor zp   alu 3 $45
+eor zpx  alu 4 $55
+
+inc abso rmw 6 $ee
+inc absx rmw 6 $fe
+inc zp   rmw 5 $e6
+inc zpx  rmw 6 $f6
+
+inx imp  alux 2 $e8
+iny imp  aluy 2 $c8
+
+jmp abso jmp 3 $4c
+jmp ind  jmp 5 $6c
+jsr abso jsr 6 $20
+
+lda abso lda 4 $ad
+lda absx lda 4 $bd
+lda absy lda 4 $b9
+lda immm lda 2 $a9
+lda indx lda 6 $a1
+lda indy lda 5 $b1
+lda zp   lda 3 $a5
+lda zpx  lda 4 $b5
+
+ldx abso ldx 4 $ae
+ldx absy ldx 4 $be
+ldx immx ldx 2 $a2
+ldx zp   ldx 3 $a6
+ldx zpy  ldx 4 $b6
+
+ldy abso ldy 4 $ac
+ldy absx ldy 4 $bc
+ldy immx ldy 2 $a0
+ldy zp   ldy 3 $a4
+ldy zpx  ldy 4 $b4
+
+lsr abso rmw 6 $4e
+lsr absx rmw 6 $5e
+lsr acc  alu 2 $4a
+lsr zp   rmw 5 $46
+lsr zpx  rmw 6 $56
+
+ora abso alu 4 $0d
+ora absx alu 4 $1d
+ora absy alu 4 $19
+ora immm alu 2 $09
+ora indx alu 6 $01
+ora indy alu 5 $11
+ora zp   alu 3 $05
+ora zpx  alu 4 $15
+
+pha imp  pha 3 $48
+php imp  ph8 3 $08
+pla imp  pla 4 $68
+plp imp  pl8 4 $28
+
+rol abso rmw 6 $2e
+rol absx rmw 6 $3e
+rol acc  alu 2 $2a
+rol zp   rmw 5 $26
+rol zpx  rmw 6 $36
+
+ror abso rmw 6 $6e
+ror absx rmw 6 $7e
+ror acc  alu 2 $6a
+ror zp   rmw 5 $66
+ror zpx  rmw 6 $76
+
+rti imp  ret 6 $40
+rts imp  ret 6 $60
+
+sbc abso alu 4 $ed
+sbc absx alu 4 $fd
+sbc absy alu 4 $f9
+sbc immm alu 2 $e9
+sbc indx alu 6 $e1
+sbc indy alu 5 $f1
+sbc zp   alu 3 $e5
+sbc zpx  alu 4 $f5
+
+sec imp  st 2 $38
+sed imp  st 2 $f8
+sei imp  st 2 $78
+
+sta abso sta 4 $8d
+sta absx sta 5 $9d
+sta absy sta 5 $99
+sta indx sta 6 $81
+sta indy sta 6 $91
+sta zp   sta 3 $85
+sta zpx  sta 4 $95
+
+stx abso sty 4 $8e
+stx zp   sty 3 $86
+stx zpy  sty 4 $96
+
+sty abso sty 4 $8c
+sty zp   sty 3 $84
+sty zpx  sty 4 $94
+
+tax imp  xfr 2 $aa
+tay imp  xfr 2 $a8
+tsx imp  xfr 2 $ba
+txa imp  xfr 2 $8a
+txs imp  xfr 2 $9a
+tya imp  xfr 2 $98
+
+nop imp  nop 2 $ea
