@@ -78,3 +78,8 @@ static inline bool is_16bit(uint8_t opcode, bool is65c816, uint8_t status) {
     if (is_idxwidth(opcode, is65c816) && !(status & FLAG_INDEX_WIDTH)) return true;
     return false;
 }
+
+static inline bool is_int(uint8_t opcode, bool is65c816) {
+    enum OPKIND opk = opkinds_c816[opcode];
+    return opk == OPK_int;
+}

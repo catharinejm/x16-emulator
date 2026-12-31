@@ -345,6 +345,8 @@ void step_cpu() {
     incr_program_address();
 
     addrtable[opcode]();
+
+    regs.pc++;
 }
 
 void adc() {
@@ -622,7 +624,10 @@ void sty() {
     databuf.val16 = regs.y;
 }
 
-void stz() { unimplemented(); }
+void stz() {
+    databuf.val16 = 0;
+}
+
 void tax() { unimplemented(); }
 void tay() { unimplemented(); }
 void tcd() { unimplemented(); }
@@ -675,30 +680,42 @@ static void tick_data() {
     tick(&databuf.lo8);
     if (is_16bit(opcode, regs.is65c816, regs.status)) {
         incr_data_address();
-        tick(&databuf.hi8);
     }
 }
 
-void absl() { // absolute long
+static void tick_data_hi_lo() {
+    if (is_16bit(opcode, regs.is65c816, regs.status)) {
+        tick(&databuf.hi8);
+        decr_data_address();
+    }
+    tick(&databuf.lo8);
+}
+
+static void tick_abs_address() {
     set_program_read();
     tick(&addrbuf.lo8);
     incr_program_address();
     tick(&addrbuf.hi8);
+}
+
+void absl() { // absolute long
+    tick_abs_address();
 
     if (is_jsr(opcode, regs.is65c816)) {
         push(&regs.k);
         io_cycle();
     }
-    union VariableWidth jsr_pc = { .val16 = regs.pc };
+
     incr_program_address();
     tick(&addrbuf.bank);
+
     if (is_jsr(opcode, regs.is65c816)) {
-        push(&jsr_pc.hi8);
-        push(&jsr_pc.lo8);
+        push(&regs.pch);
+        push(&regs.pcl);
     }
     if (is_jsr(opcode, regs.is65c816) || is_jmp(opcode, regs.is65c816)) {
         regs.k = addrbuf.bank;
-        regs.pc = addrbuf.val16;
+        regs.pc = addrbuf.val16 - 1;
         return;
     }
 
@@ -714,13 +731,12 @@ void absl() { // absolute long
     }
 
 }
+
 void abslx() {  // absolute long, X
-    set_program_read();
-    tick(&addrbuf.lo8);
-    incr_program_address();
-    tick(&addrbuf.hi8);
+    tick_abs_address();
     incr_program_address();
     tick(&addrbuf.bank);
+
     addrbuf.as_int += regs.x;
     addrbuf._z = 0;
 
@@ -739,24 +755,20 @@ void abslx() {  // absolute long, X
 }
 
 void abso() { //absolute
-    set_program_read(); // for next two ticks
-    tick(&addrbuf.lo8);
-    union VariableWidth jsr_pc = { .val16 = regs.pc };
-    incr_program_address();
-    tick(&addrbuf.hi8);
+    tick_abs_address();
 
     if (is_jmp(opcode, regs.is65c816)) {
-        regs.pc = addrbuf.val16;
+        regs.pc = addrbuf.val16 - 1;
         return;
     }
 
     if (is_jsr(opcode, regs.is65c816)) {
         io_cycle();
 
-        push(&jsr_pc.hi8);
-        push(&jsr_pc.lo8);
+        push(&regs.pch);
+        push(&regs.pcl);
 
-        regs.pc = addrbuf.val16;
+        regs.pc = addrbuf.val16 - 1;
         return;
     }
 
@@ -772,11 +784,7 @@ void abso() { //absolute
     if (is_rmw(opcode, regs.is65c816)) {
         io_cycle();
         set_data_write();
-        if (is_16bit(opcode, regs.is65c816, regs.status)) {
-            tick(&databuf.hi8);
-            decr_data_address();
-        }
-        tick(&databuf.lo8);
+        tick_data_hi_lo();
     }
     else if (is_store(opcode, regs.is65c816)) {
         set_data_write();
@@ -784,8 +792,41 @@ void abso() { //absolute
     }
 }
 
-void absx() { unimplemented(); } //absolute,X
-void absy() { unimplemented(); } //absolute,Y
+static void abs_index(union VariableWidth index) {
+    tick_abs_address();
+
+    union Address24 offset = { .addr = addrbuf.offset + index.lo8 };
+    addrbuf.offset = offset.offset;
+    setup_address(addrbuf.addr, regs.db);
+    if (is_rmw(opcode, regs.is65c816) || is_store(opcode, regs.is65c816) || X_IS_WIDE || offset.page > 0) {
+        io_cycle();
+        addrbuf.hi8 += index.hi8 + offset.page;
+        setup_address(addrbuf.addr, regs.db);
+    }
+
+    if (!is_store(opcode, regs.is65c816)) {
+        set_data_read();
+        tick_data();
+    }
+    optable[opcode]();
+    if (is_rmw(opcode, regs.is65c816)) {
+        io_cycle();
+        set_data_write();
+        tick_data_hi_lo();
+    }
+    else if (is_store(opcode, regs.is65c816)) {
+        set_data_write();
+        tick_data();
+    }
+}
+
+void absx() { //absolute,X
+    abs_index(regs.x);
+}
+
+void absy() { //absolute,Y
+    abs_index(regs.y);
+}
 void acc() { unimplemented(); } //accumulator
 
 void aindl() {  // [addr]    uint16_t eahelp, eahelp2
@@ -813,6 +854,7 @@ void ainx() {  // absolute indexed branch
     tick(&regs.pcl);
     address_pins++; // don't use incr_program_address(), it increments pc
     tick(&regs.pch);
+    regs.pc--;
 }
 
 void bmv() { unimplemented(); } // block move
