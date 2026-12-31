@@ -83,3 +83,11 @@ static inline bool is_int(uint8_t opcode, bool is65c816) {
     enum OPKIND opk = opkinds_c816[opcode];
     return opk == OPK_int;
 }
+
+static inline bool is_pull(uint8_t opcode, bool is65c816) {
+    return opkinds_c816[opcode] & opkinds_pull;
+}
+
+static inline bool is_ret(uint8_t opcode, bool is65c816) {
+    return opkinds_c816[opcode] == OPK_ret;
+}

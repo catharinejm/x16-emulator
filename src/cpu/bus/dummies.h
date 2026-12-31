@@ -43,6 +43,7 @@ uint64_t clockticks6502;
 struct regs regs;
 
 uint8_t opcode;
+uint8_t waiting;
 
 uint8_t read6502(uint16_t, uint8_t) { return 0xFF; }
 void write6502(uint16_t, uint8_t, uint8_t) {  }
