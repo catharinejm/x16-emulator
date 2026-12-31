@@ -4,12 +4,11 @@
 #include <stdlib.h>
 
 #include "registers.h"
-
 #include "dummies.h"
 #include "addrmodes.h"
-#include "opcodepreds.h"
-
 #include "tables.h"
+
+#include "opcodepreds.h"
 
 #define log(MSG, ARGS...) fprintf(stderr, MSG, ##ARGS)
 
@@ -26,6 +25,18 @@
         }                                                               \
     } while (0)
 
+#define unimplemented()                                                 \
+    do {                                                                \
+        logln("%s:%d: %s not implemented", __FILE__, __LINE__, __FUNCTION__); \
+        exit(1);                                                        \
+    } while (0)
+
+#define unreachable(MSG, ARGS...)                                       \
+    do {                                                                \
+        logln("%s:%d: reached unreachable case! " MSG, __FILE__, __LINE__, ##ARGS); \
+        exit(1);                                                        \
+    } while (0)
+
 uint16_t address_pins;
 uint8_t bank_pins;
 // uint8_t data_pins;
@@ -36,6 +47,11 @@ union __attribute__((transparent_union)) VariableWidth {
         uint8_t lo8;
         uint8_t hi8;
     };
+};
+
+union __attribute__((transparent_union)) VariableWidthP {
+    uint16_t *u16p;
+    union VariableWidth *ptr;
 };
 
 union VariableWidth addrbuf_reg;
@@ -80,6 +96,8 @@ extern uint64_t clockticks6502;
 __attribute__((unused))
 static void(**addrtable)() = addrtable_c816;
 static void(**optable)() = optable_c816;
+__attribute__((unused))
+static enum OPKIND *opkinds = opkinds_c816;
 
 static inline void setup_address(uint16_t address, uint8_t bank) {
     address_pins = address;
@@ -198,67 +216,96 @@ static inline void push(uint8_t *data) {
 #define LO_NIB(B) ((uint8_t)(B) & 0xF)
 #define HI_NIB(B) ((uint8_t)(B) >> 4)
 
-// static uint16_t dec_to_bin8(uint8_t dec)
-// {
-//     return LO_NIB(dec) + HI_NIB(dec) * 10;
-// }
+static uint16_t dec_to_bin8(uint8_t dec)
+{
+    return LO_NIB(dec) + HI_NIB(dec) * 10;
+}
 
-// static uint16_t bin_to_dec8(uint8_t bin)
-// {
-//     uint8_t ones = bin % 10;
-//     uint8_t tens = (bin / 10) % 10;
-//     uint8_t hundreds = (bin / 100) % 10;
-//     uint16_t result = 0;
-//     result += hundreds;
-//     result <<= 4;
-//     result += tens;
-//     result <<= 4;
-//     result += ones;
-//     return result;
-// }
+static uint16_t bin_to_dec8(uint8_t bin)
+{
+    uint8_t ones = bin % 10;
+    uint8_t tens = (bin / 10) % 10;
+    uint8_t hundreds = (bin / 100) % 10;
+    uint16_t result = 0;
+    result += hundreds;
+    result <<= 4;
+    result += tens;
+    result <<= 4;
+    result += ones;
+    return result;
+}
 
 static void carry_adder8(uint8_t *lhs, uint8_t rhs, uint8_t *status)
 {
     uint16_t sum = 0;
+    if (*status & D_flag) {
+        *lhs = dec_to_bin8(*lhs);
+        rhs = dec_to_bin8(rhs);
+    }
     uint8_t sign_xor = !!((*lhs ^ rhs) & (1 << 7));
-    // if (FLAG_IS_SET(D_flag)) {
-    //     lhs = dec_to_bin8(lhs);
-    //     rhs = dec_to_bin8(rhs);
-    // }
     uint16_t carry = !!(*status & C_flag);
     sum = (uint16_t)*lhs + (uint16_t)rhs + carry;
-    // if (FLAG_IS_SET(D_flag)) {
-    //     sum = bin_to_dec8(sum);
-    // }
+    if (*status & D_flag) {
+        sum = bin_to_dec8(sum);
+    }
     uint8_t c = !!(sum & (1 << 8));
     uint8_t n = !!(sum & (1 << 7));
     uint8_t z = !(uint8_t)sum;
     uint8_t v = c ^ n ^ sign_xor;
     uint8_t new_status = (c << C_shift) | (n << N_shift) | (v << V_shift) | (z << Z_shift);
-    *status &= ~(status_mask);
+    *status &= ~(C_flag | N_flag | V_flag | Z_flag);
     *status |= new_status;
     *lhs = (uint8_t)sum;
+}
+
+static uint16_t dec_to_bin16(union VariableWidth dec)
+{
+    return
+        LO_NIB(dec.lo8) +
+        HI_NIB(dec.lo8) * 10 +
+        LO_NIB(dec.hi8) * 100 +
+        HI_NIB(dec.hi8) * 1000;
+}
+
+static uint32_t bin_to_dec16(uint16_t bin)
+{
+    uint8_t ones = bin % 10;
+    uint8_t tens = (bin / 10) % 10;
+    uint8_t hundreds = (bin / 100) % 10;
+    uint8_t thousands = (bin / 1000) % 10;
+    uint8_t ten_thousands = (bin / 10000) % 10;
+    uint32_t result = 0;
+    result += ten_thousands;
+    result <<= 4;
+    result += thousands;
+    result <<= 4;
+    result += hundreds;
+    result <<= 4;
+    result += tens;
+    result <<= 4;
+    result += ones;
+    return result;
 }
 
 static void carry_adder16(uint16_t *lhs, uint16_t rhs, uint8_t *status)
 {
     uint32_t sum = 0;
+    if (*status & D_flag) {
+        *lhs = dec_to_bin16(*lhs);
+        rhs = dec_to_bin16(rhs);
+    }
     uint8_t sign_xor = !!((*lhs & rhs) & (1 << 15));
-    // if (FLAG_IS_SET(D_flag)) {
-    //     lhs = dec_to_bin16(lhs);
-    //     rhs = dec_to_bin16(rhs);
-    // }
     uint32_t carry = !!(*status & C_flag);
     sum = (uint32_t)*lhs + (uint32_t)rhs + carry;
-    // if (FLAG_IS_SET(D_flag)) {
-    //     sum = bin_to_dec16(sum);
-    // }
+    if (*status & D_flag) {
+        sum = bin_to_dec16(sum);
+    }
     uint8_t c = !!(sum & (1 << 16));
     uint8_t n = !!(sum & (1 << 15));
     uint8_t z = !(uint16_t)sum;
     uint8_t v = c ^ n ^ sign_xor;
     uint8_t new_status = (c << C_shift) | (n << N_shift) | (v << V_shift) | (z << Z_shift);
-    *status &= ~(status_mask);
+    *status &= ~(C_flag | N_flag | V_flag | Z_flag);
     *status |= new_status;
     *lhs = (uint16_t)sum;
 }
@@ -290,10 +337,28 @@ void step_cpu() {
 
             regs.pc = addrbuf;
         }
-        else {
+        else if (is_alu(opcode, regs.is65c816) || is_load(opcode, regs.is65c816)) {
             setup_address(addrbuf, regs.db);
+            set_data_read();
+            tick(&databuf.lo8);
+            if (is_16bit(opcode, regs.is65c816, regs.status)) {
+                incr_data_address();
+                tick(&databuf.hi8);
+            }
             optable[opcode]();
         }
+        else if (is_store(opcode, regs.is65c816)) {
+            optable[opcode]();
+            setup_address(addrbuf, regs.db);
+            set_data_write();
+            tick(&databuf.lo8);
+            if (is_16bit(opcode, regs.is65c816, regs.status)) {
+                incr_data_address();
+                tick(&databuf.hi8);
+            }
+        }
+        else
+            unreachable("opcode = %02hhx", opcode);
         break;
     }
     default:
@@ -304,38 +369,220 @@ void step_cpu() {
 }
 
 void adc() {
-    // called with data address set, but not read/write
-    set_data_read();
-    tick(&databuf.lo8);
     if (A_IS_WIDE) {
-        incr_data_address();
-        tick(&databuf.hi8);
-        carry_addr16(&regs.c, databuf.val16, &regs.status);
+        carry_adder16(&regs.c, databuf.val16, &regs.status);
     }
     else {
-        carry_addr8(&regs.a, databuf.lo8, &regs.status);
+        carry_adder8(&regs.a, databuf.lo8, &regs.status);
     }
 }
 
-void and() {
-    set_data_read();
-    tick(&databuf.lo8);
-    regs.a &= databuf.lo8;
+enum BITOP {
+    BIT_AND,
+    BIT_OR,
+    BIT_XOR,
+};
+
+static void bitop(union VariableWidthP regp, bool is_16bit, enum BITOP op, uint8_t *status) {
     uint8_t z = 0;
     uint8_t n = 0;
-    if (A_IS_WIDE) {
-        tick(&databuf.hi8);
-        regs.b &= databuf.hi8;
-        z = !regs.c;
-        n = regs.b >> 7;
+    union VariableWidth *reg = regp.ptr;
+    union VariableWidth result = { .val16 = 0 };
+    switch (op) {
+    case BIT_AND:
+        result.val16 = reg->val16 & databuf.val16;
+        break;
+    case BIT_OR:
+        result.val16 = reg->val16 | databuf.val16;
+        break;
+    case BIT_XOR:
+        result.val16 = reg->val16 ^ databuf.val16;
+        break;
+    }
+    if (is_16bit) {
+        z = !result.val16;
+        n = result.val16 >> 15;
+        reg->val16 = result.val16;
     }
     else {
-        z = !regs.a;
-        n = regs.a >> 7;
+        z = !result.lo8;
+        n = result.lo8 >> 7;
+        reg->lo8 = result.lo8;
     }
-    regs.status &= ~(N_flag | Z_flag);
-    regs.status |= (n << N_shift) | (z << Z_shift);
+    *status &= ~(N_flag | Z_flag);
+    *status |= (n << N_shift) | (z << Z_shift);
 }
+
+void and() {
+    bitop(&regs.c, A_IS_WIDE, BIT_AND, &regs.status);
+}
+
+void bit() {
+    uint8_t status = 0;
+    union VariableWidth accum = { .val16 = regs.c };
+    bitop(&accum, A_IS_WIDE, BIT_AND, &status);
+    regs.status &= ~Z_flag;
+    regs.status |= status & Z_flag;
+    if (insn_address_modes[opcode] != ADDR_IMM) {
+        uint8_t nv = (A_IS_WIDE ? databuf.hi8 : databuf.lo8) & 0xc0;
+        regs.status &= ~(N_flag | V_flag);
+        regs.status |= nv;
+    }
+}
+
+static void compare(union VariableWidth reg, bool is_16bit) {
+    uint8_t status = C_flag;
+    if (A_IS_WIDE)
+        carry_adder16(&reg.val16, ~databuf.val16, &status);
+    else
+        carry_adder8(&reg.lo8, ~databuf.lo8, &status);
+    status &= ~V_flag; // .v is not set by cmp
+    regs.status &= ~(N_flag | Z_flag | C_flag);
+    regs.status |= status;
+}
+
+void cmp() {
+    compare(regs.c, A_IS_WIDE);
+}
+
+void cpx() {
+    compare(regs.x, X_IS_WIDE);
+}
+
+void cpy() {
+    compare(regs.y, Y_IS_WIDE);
+}
+
+void eor() {
+    bitop(&regs.c, A_IS_WIDE, BIT_XOR, &regs.status);
+}
+
+void ora() {
+    bitop(&regs.c, A_IS_WIDE, BIT_OR, &regs.status);
+}
+
+void asl() { unimplemented(); }
+void bcc() { unimplemented(); }
+void bcs() { unimplemented(); }
+void beq() { unimplemented(); }
+void bmi() { unimplemented(); }
+void bne() { unimplemented(); }
+void bpl() { unimplemented(); }
+void bra() { unimplemented(); }
+void brl() { unimplemented(); }
+void bvc() { unimplemented(); }
+void bvs() { unimplemented(); }
+void clc() { unimplemented(); }
+void cld() { unimplemented(); }
+void cli() { unimplemented(); }
+void clv() { unimplemented(); }
+void cop() { unimplemented(); }
+void dec() { unimplemented(); }
+void dex() { unimplemented(); }
+void dey() { unimplemented(); }
+void inc() { unimplemented(); }
+void inx() { unimplemented(); }
+void iny() { unimplemented(); }
+void jml() { unimplemented(); }
+void jmp() { unimplemented(); }
+void jsl() { unimplemented(); }
+void jsr() { unimplemented(); }
+
+void lda() {
+    if (A_IS_WIDE)
+        regs.c = databuf.val16;
+    else
+        regs.a = databuf.val8;
+}
+
+void ldx() {
+    if (X_IS_WIDE)
+        regs.x = databuf.val16;
+    else
+        regs.xl = databuf.lo8;
+}
+
+void ldy() {
+    if (Y_IS_WIDE)
+        regs.y = databuf.val16;
+    else
+        regs.yl = databuf.lo8;
+}
+
+void lsr() { unimplemented(); }
+void mvn() { unimplemented(); }
+void mvp() { unimplemented(); }
+void nop() { unimplemented(); }
+void pea() { unimplemented(); }
+void pei() { unimplemented(); }
+void per() { unimplemented(); }
+void pha() { unimplemented(); }
+void phb() { unimplemented(); }
+void phd() { unimplemented(); }
+void phk() { unimplemented(); }
+void php() { unimplemented(); }
+void phx() { unimplemented(); }
+void phy() { unimplemented(); }
+void pla() { unimplemented(); }
+void plb() { unimplemented(); }
+void pld() { unimplemented(); }
+void plp() { unimplemented(); }
+void plx() { unimplemented(); }
+void ply() { unimplemented(); }
+void rep() { unimplemented(); }
+void rol() { unimplemented(); }
+void ror() { unimplemented(); }
+void rti() { unimplemented(); }
+void rtl() { unimplemented(); }
+void rts() { unimplemented(); }
+
+void sbc() {
+    if (A_IS_WIDE) {
+        carry_adder16(&regs.c, ~databuf.val16, &regs.status);
+    }
+    else {
+        carry_adder8(&regs.a, ~databuf.lo8, &regs.status);
+    }
+}
+
+void sec() { unimplemented(); }
+void sed() { unimplemented(); }
+void sei() { unimplemented(); }
+void sep() { unimplemented(); }
+
+void sta() {
+    databuf.val16 = regs.c;
+}
+
+void stp() { unimplemented(); }
+
+void stx() {
+    databuf.val16 = regs.x;
+}
+
+void sty() {
+    databuf.val16 = regs.y;
+}
+
+void stz() { unimplemented(); }
+void tax() { unimplemented(); }
+void tay() { unimplemented(); }
+void tcd() { unimplemented(); }
+void tcs() { unimplemented(); }
+void tdc() { unimplemented(); }
+void trb() { unimplemented(); }
+void tsb() { unimplemented(); }
+void tsc() { unimplemented(); }
+void tsx() { unimplemented(); }
+void txa() { unimplemented(); }
+void txs() { unimplemented(); }
+void txy() { unimplemented(); }
+void tya() { unimplemented(); }
+void tyx() { unimplemented(); }
+void wai() { unimplemented(); }
+void wdm() { unimplemented(); }
+void xba() { unimplemented(); }
+void xce() { unimplemented(); }
 
 int main() {
     return 0;

@@ -94,12 +94,19 @@ enum OPKIND {
 	OPK_xfr  = 1 << 31,
 };
 
+__attribute__((unused))
 static enum OPKIND opkinds_alu = (OPK_alu | OPK_alux | OPK_aluy);
+__attribute__((unused))
 static enum OPKIND opkinds_load = (OPK_lda | OPK_ldx | OPK_ldy);
+__attribute__((unused))
 static enum OPKIND opkinds_store = (OPK_sta | OPK_stx | OPK_sty);
+__attribute__((unused))
 static enum OPKIND opkinds_memwidth = (OPK_lda | OPK_pha | OPK_pla | OPK_sta);
+__attribute__((unused))
 static enum OPKIND opkinds_idxwidth = (OPK_alux | OPK_aluy | OPK_ldx | OPK_ldy | OPK_phx | OPK_phy | OPK_plx | OPK_ply | OPK_stx | OPK_sty);
+__attribute__((unused))
 static enum OPKIND opkinds_push = (OPK_ph16 | OPK_ph8 | OPK_pha | OPK_phx | OPK_phy);
+__attribute__((unused))
 static enum OPKIND opkinds_pull = (OPK_pl16 | OPK_pl8 | OPK_pla | OPK_plx | OPK_ply);
 
 static enum OPKIND opkinds_c816[256] = {
