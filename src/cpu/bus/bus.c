@@ -54,7 +54,28 @@ union __attribute__((transparent_union)) VariableWidthP {
     union VariableWidth *ptr;
 };
 
-static union VariableWidth addrbuf;
+
+union __attribute__((transparent_union)) Address24 {
+    uint32_t as_int;
+    struct __attribute__((packed)) {
+        union {
+            uint16_t addr;
+            struct __attribute__((packed)) {
+                uint8_t offset;
+                uint8_t page;
+            };
+            uint16_t val16;
+            struct __attribute__((packed)) {
+                uint8_t lo8;
+                uint8_t hi8;
+            };
+        };
+        uint8_t bank;
+        uint8_t _z;
+    };
+};
+
+static union Address24 addrbuf;
 static union VariableWidth databuf;
 
 typedef bool pin_t;
@@ -649,8 +670,73 @@ void xba() { unimplemented(); }
 void xce() { unimplemented(); }
 
 // addr modes
-void absl() { unimplemented(); } // absolute long
-void abslx() { unimplemented(); } // absolute long, X
+
+static void tick_data() {
+    tick(&databuf.lo8);
+    if (is_16bit(opcode, regs.is65c816, regs.status)) {
+        incr_data_address();
+        tick(&databuf.hi8);
+    }
+}
+
+void absl() { // absolute long
+    set_program_read();
+    tick(&addrbuf.lo8);
+    incr_program_address();
+    tick(&addrbuf.hi8);
+
+    if (is_jsr(opcode, regs.is65c816)) {
+        push(&regs.k);
+        io_cycle();
+    }
+    union VariableWidth jsr_pc = { .val16 = regs.pc };
+    incr_program_address();
+    tick(&addrbuf.bank);
+    if (is_jsr(opcode, regs.is65c816)) {
+        push(&jsr_pc.hi8);
+        push(&jsr_pc.lo8);
+    }
+    if (is_jsr(opcode, regs.is65c816) || is_jmp(opcode, regs.is65c816)) {
+        regs.k = addrbuf.bank;
+        regs.pc = addrbuf.val16;
+        return;
+    }
+
+    setup_address(addrbuf.addr, addrbuf.bank);
+    if (is_alu(opcode, regs.is65c816) || is_load(opcode, regs.is65c816)) {
+        set_data_read();
+        tick_data();
+    }
+    optable[opcode]();
+    if (is_store(opcode, regs.is65c816)) {
+        set_data_write();
+        tick_data();
+    }
+
+}
+void abslx() {  // absolute long, X
+    set_program_read();
+    tick(&addrbuf.lo8);
+    incr_program_address();
+    tick(&addrbuf.hi8);
+    incr_program_address();
+    tick(&addrbuf.bank);
+    addrbuf.as_int += regs.x;
+    addrbuf._z = 0;
+
+    setup_address(addrbuf.addr, addrbuf.bank);
+    if (is_alu(opcode, regs.is65c816) || is_load(opcode, regs.is65c816)) {
+        set_data_read();
+        tick_data();
+    }
+
+    optable[opcode]();
+
+    if (is_store(opcode, regs.is65c816)) {
+        set_data_write();
+        tick_data();
+    }
+}
 
 void abso() { //absolute
     set_program_read(); // for next two ticks
@@ -678,11 +764,7 @@ void abso() { //absolute
 
     if (is_alu(opcode, regs.is65c816) || is_load(opcode, regs.is65c816) || is_rmw(opcode, regs.is65c816)) {
         set_data_read();
-        tick(&databuf.lo8);
-        if (is_16bit(opcode, regs.is65c816, regs.status)) {
-            incr_data_address();
-            tick(&databuf.hi8);
-        }
+        tick_data();
     }
 
     optable[opcode]();
@@ -698,11 +780,7 @@ void abso() { //absolute
     }
     else if (is_store(opcode, regs.is65c816)) {
         set_data_write();
-        tick(&databuf.lo8);
-        if (is_16bit(opcode, regs.is65c816, regs.status)) {
-            incr_data_address();
-            tick(&databuf.hi8);
-        }
+        tick_data();
     }
 }
 
