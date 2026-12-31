@@ -457,10 +457,12 @@ void bra() { unimplemented(); }
 void brl() { unimplemented(); }
 void bvc() { unimplemented(); }
 void bvs() { unimplemented(); }
-void clc() { unimplemented(); }
-void cld() { unimplemented(); }
-void cli() { unimplemented(); }
-void clv() { unimplemented(); }
+
+void clc() { regs.status &= ~C_flag; }
+void cld() { regs.status &= ~D_flag; }
+void cli() { regs.status &= ~I_flag; }
+void clv() { regs.status &= ~V_flag; }
+
 void cop() { unimplemented(); }
 
 enum INCDEC {
@@ -489,15 +491,34 @@ void dec() {
     incdec(A_IS_WIDE, DEC);
 }
 
-void dex() { unimplemented(); }
-void dey() { unimplemented(); }
+void dex() {
+    databuf.val16 = regs.x;
+    incdec(X_IS_WIDE, DEC);
+    regs.x = databuf.val16;
+}
+
+void dey() {
+    databuf.val16 = regs.y;
+    incdec(Y_IS_WIDE, DEC);
+    regs.y = databuf.val16;
+}
 
 void inc() {
     incdec(A_IS_WIDE, INC);
 }
 
-void inx() { unimplemented(); }
-void iny() { unimplemented(); }
+void inx() {
+    databuf.val16 = regs.x;
+    incdec(X_IS_WIDE, INC);
+    regs.x = databuf.val16;
+}
+
+void iny() {
+    databuf.val16 = regs.y;
+    incdec(Y_IS_WIDE, INC);
+    regs.y = databuf.val16;
+}
+
 void jml() { unimplemented(); } // these are not implemented
 void jmp() { unimplemented(); } // these are not implemented
 void jsl() { unimplemented(); } // these are not implemented
@@ -557,7 +578,8 @@ void mvp() {
     regs.y--;
 }
 
-void nop() { unimplemented(); }
+void nop() { }
+
 void pea() { unimplemented(); }
 void pei() { unimplemented(); }
 void per() { unimplemented(); }
@@ -574,7 +596,10 @@ void pld() { unimplemented(); }
 void plp() { unimplemented(); }
 void plx() { unimplemented(); }
 void ply() { unimplemented(); }
-void rep() { unimplemented(); }
+
+void rep() {
+    regs.status &= ~databuf.lo8;
+}
 
 void rol() {
     uint8_t c = 0;
@@ -631,10 +656,13 @@ void sbc() {
     }
 }
 
-void sec() { unimplemented(); }
-void sed() { unimplemented(); }
-void sei() { unimplemented(); }
-void sep() { unimplemented(); }
+void sec() { regs.status |= C_flag; }
+void sed() { regs.status |= D_flag; }
+void sei() { regs.status |= I_flag; }
+
+void sep() {
+    regs.status |= databuf.lo8;
+}
 
 void sta() {
     databuf.val16 = regs.c;
@@ -654,11 +682,28 @@ void stz() {
     databuf.val16 = 0;
 }
 
-void tax() { unimplemented(); }
-void tay() { unimplemented(); }
-void tcd() { unimplemented(); }
-void tcs() { unimplemented(); }
-void tdc() { unimplemented(); }
+void tax() {
+    if (X_IS_WIDE) regs.x = regs.c;
+    else regs.xl = regs.a;
+}
+
+void tay() {
+    if (X_IS_WIDE) regs.y = regs.c;
+    else regs.yl = regs.a;
+}
+
+void tcd() {
+    regs.dp = regs.c;
+}
+
+void tcs() {
+    if (regs.e) regs.spl = regs.a;
+    else regs.sp = regs.c;
+}
+
+void tdc() {
+    regs.c = regs.dp;
+}
 
 void trb() {
     uint8_t z = 0;
@@ -688,17 +733,53 @@ void tsb() {
     regs.status |= z << Z_shift;
 }
 
-void tsc() { unimplemented(); }
-void tsx() { unimplemented(); }
-void txa() { unimplemented(); }
-void txs() { unimplemented(); }
-void txy() { unimplemented(); }
-void tya() { unimplemented(); }
-void tyx() { unimplemented(); }
+void tsc() {
+    regs.c = regs.sp;
+}
+
+void tsx() {
+    if (X_IS_WIDE) regs.x = regs.sp;
+    else regs.xl = regs.spl;
+}
+
+void txa() {
+    if (A_IS_WIDE) regs.c = regs.x;
+    else regs.a = regs.xl;
+}
+
+void txs() {
+    if (X_IS_WIDE) regs.sp = regs.x;
+    else regs.spl = regs.xl;
+}
+
+void txy() { regs.y = regs.x; }
+
+void tya() {
+    if (A_IS_WIDE) regs.c = regs.y;
+    else regs.a = regs.yl;
+}
+
+void tyx() { regs.x = regs.y; }
+
 void wai() { unimplemented(); }
-void wdm() { unimplemented(); }
-void xba() { unimplemented(); }
-void xce() { unimplemented(); }
+void wdm() { }
+
+void xba() {
+    io_cycle();
+    uint8_t temp = regs.a;
+    regs.a = regs.b;
+    regs.b = temp;
+}
+
+void xce() {
+    uint8_t e = regs.e;
+    regs.e = regs.status & C_flag;
+    regs.status &= ~C_flag;
+    regs.status |= e;
+    if (regs.e) {
+        regs.status |= (M_flag | X_flag);
+    }
+}
 
 // addr modes
 
@@ -722,6 +803,15 @@ static void tick_abs_address() {
     tick(&addrbuf.lo8);
     incr_program_address();
     tick(&addrbuf.hi8);
+}
+
+static void tick_immediate(bool is_16bit) {
+    set_program_read();
+    tick(&databuf.lo8);
+    if (is_16bit) {
+        incr_program_address();
+        tick(&databuf.hi8);
+    }
 }
 
 static void run_standard_op() { // alu, rmw, load, store
@@ -871,11 +961,30 @@ void bmv() { // block move
     if (regs.c < 0xFFFF) regs.pc -= 3; // rerun this instruction until .C rolls over to $FFFF
 }
 
-void imm16() { unimplemented(); }
-void imm8() { unimplemented(); }
-void immm() { unimplemented(); } //immediate, 16bit if M = 0
-void immx() { unimplemented(); } //immediate, 16bit if X = 0
-void imp() { unimplemented(); } //implied
+void imm16() { // pea
+    tick_immediate(true);
+    optable[opcode]();
+}
+void imm8() {
+    tick_immediate(false);
+    optable[opcode]();
+}
+
+void immm() { //immediate, 16bit if M = 0
+    tick_immediate(A_IS_WIDE);
+    optable[opcode]();
+}
+
+void immx() { //immediate, 16bit if X = 0
+    tick_immediate(X_IS_WIDE);
+    optable[opcode]();
+}
+
+void imp() { //implied
+    io_cycle();
+    optable[opcode]();
+}
+
 void imp8() { unimplemented(); } // brk / cop / wdm & some 65C02 NOPs
 
 void ind() {  //indirect - used for jmp, which assumes the pointer is in bank 0!
