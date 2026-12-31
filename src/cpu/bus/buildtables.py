@@ -146,9 +146,33 @@ def generateList(hFileName, header, elements):
 
 def generateOpkinds(hFileName, opkinds):
     hFileName.write("enum OPKIND {\n")
-    for opk in opkinds:
-        hFileName.write(f"\t{opk},\n")
+    for i, opk in enumerate(opkinds):
+        hFileName.write("\t{0:<8} = 1 << {1},\n".format(opk, i))
     hFileName.write("};\n")
+    hFileName.write("\n");
+    hFileName.write("static enum OPKIND opkinds_alu = (");
+    hFileName.write(" | ".join([opk for opk in opkinds if "alu" in opk]))
+    hFileName.write(");\n")
+    hFileName.write("static enum OPKIND opkinds_load = (");
+    hFileName.write(" | ".join([opk for opk in opkinds if "ld" in opk]))
+    hFileName.write(");\n")
+    hFileName.write("static enum OPKIND opkinds_store = (");
+    hFileName.write(" | ".join([opk for opk in opkinds if re.search("st[axy]", opk)]))
+    hFileName.write(");\n")
+    hFileName.write("static enum OPKIND opkinds_memwidth = (");
+    hFileName.write(" | ".join([opk for opk in opkinds if re.search("a$", opk)]))
+    hFileName.write(");\n")
+    hFileName.write("static enum OPKIND opkinds_idxwidth = (");
+    hFileName.write(" | ".join([opk for opk in opkinds if re.search("[xy]$", opk)]))
+    hFileName.write(");\n")
+    hFileName.write("static enum OPKIND opkinds_push = (");
+    hFileName.write(" | ".join([opk for opk in opkinds if "ph" in opk]))
+    hFileName.write(");\n")
+    hFileName.write("static enum OPKIND opkinds_pull = (");
+    hFileName.write(" | ".join([opk for opk in opkinds if "pl" in opk]))
+    hFileName.write(");\n")
+
+
 
 #######################################################################################################################
 ########################################  Convert opcode structure to mnemonic  #######################################

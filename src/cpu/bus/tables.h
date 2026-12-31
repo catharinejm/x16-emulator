@@ -60,56 +60,64 @@ static const uint32_t ticktable_c816[256] = {
 /* F */       2,    5,    5,    7,    5,    4,    6,    6,    2,    4,    4,    2,    8,    4,    6,    5  /* F */
 };
 enum OPKIND {
-	OPK_alu,
-	OPK_alux,
-	OPK_aluy,
-	OPK_bmv,
-	OPK_br,
-	OPK_int,
-	OPK_jmp,
-	OPK_jsr,
-	OPK_lda,
-	OPK_ldx,
-	OPK_ldy,
-	OPK_nop,
-	OPK_ph16,
-	OPK_ph8,
-	OPK_pha,
-	OPK_phx,
-	OPK_phy,
-	OPK_pl16,
-	OPK_pl8,
-	OPK_pla,
-	OPK_plx,
-	OPK_ply,
-	OPK_ret,
-	OPK_rmw,
-	OPK_st,
-	OPK_sta,
-	OPK_stp,
-	OPK_sty,
-	OPK_wai,
-	OPK_xba,
-	OPK_xce,
-	OPK_xfr,
+	OPK_alu  = 1 << 0,
+	OPK_alux = 1 << 1,
+	OPK_aluy = 1 << 2,
+	OPK_bmv  = 1 << 3,
+	OPK_br   = 1 << 4,
+	OPK_flg  = 1 << 5,
+	OPK_int  = 1 << 6,
+	OPK_jmp  = 1 << 7,
+	OPK_jsr  = 1 << 8,
+	OPK_lda  = 1 << 9,
+	OPK_ldx  = 1 << 10,
+	OPK_ldy  = 1 << 11,
+	OPK_nop  = 1 << 12,
+	OPK_ph16 = 1 << 13,
+	OPK_ph8  = 1 << 14,
+	OPK_pha  = 1 << 15,
+	OPK_phx  = 1 << 16,
+	OPK_phy  = 1 << 17,
+	OPK_pl16 = 1 << 18,
+	OPK_pl8  = 1 << 19,
+	OPK_pla  = 1 << 20,
+	OPK_plx  = 1 << 21,
+	OPK_ply  = 1 << 22,
+	OPK_ret  = 1 << 23,
+	OPK_rmw  = 1 << 24,
+	OPK_spc  = 1 << 25,
+	OPK_sta  = 1 << 26,
+	OPK_stp  = 1 << 27,
+	OPK_stx  = 1 << 28,
+	OPK_sty  = 1 << 29,
+	OPK_wai  = 1 << 30,
+	OPK_xfr  = 1 << 31,
 };
+
+static enum OPKIND opkinds_alu = (OPK_alu | OPK_alux | OPK_aluy);
+static enum OPKIND opkinds_load = (OPK_lda | OPK_ldx | OPK_ldy);
+static enum OPKIND opkinds_store = (OPK_sta | OPK_stx | OPK_sty);
+static enum OPKIND opkinds_memwidth = (OPK_lda | OPK_pha | OPK_pla | OPK_sta);
+static enum OPKIND opkinds_idxwidth = (OPK_alux | OPK_aluy | OPK_ldx | OPK_ldy | OPK_phx | OPK_phy | OPK_plx | OPK_ply | OPK_stx | OPK_sty);
+static enum OPKIND opkinds_push = (OPK_ph16 | OPK_ph8 | OPK_pha | OPK_phx | OPK_phy);
+static enum OPKIND opkinds_pull = (OPK_pl16 | OPK_pl8 | OPK_pla | OPK_plx | OPK_ply);
 
 static enum OPKIND opkinds_c816[256] = {
 /*        |    0   |    1   |    2   |    3   |    4   |    5   |    6   |    7   |    8   |    9   |    A   |    B   |    C   |    D   |    E   |    F   |     */
 /* 0 */    OPK_int, OPK_alu, OPK_int, OPK_alu, OPK_rmw, OPK_alu, OPK_rmw, OPK_alu, OPK_ph8, OPK_alu, OPK_alu,OPK_ph16, OPK_rmw, OPK_alu, OPK_rmw, OPK_alu, /* 0 */
-/* 1 */     OPK_br, OPK_alu, OPK_alu, OPK_alu, OPK_rmw, OPK_alu, OPK_rmw, OPK_alu,  OPK_st, OPK_alu, OPK_alu, OPK_xfr, OPK_rmw, OPK_alu, OPK_rmw, OPK_alu, /* 1 */
+/* 1 */     OPK_br, OPK_alu, OPK_alu, OPK_alu, OPK_rmw, OPK_alu, OPK_rmw, OPK_alu, OPK_flg, OPK_alu, OPK_alu, OPK_xfr, OPK_rmw, OPK_alu, OPK_rmw, OPK_alu, /* 1 */
 /* 2 */    OPK_jsr, OPK_alu, OPK_jsr, OPK_alu, OPK_alu, OPK_alu, OPK_rmw, OPK_alu, OPK_pl8, OPK_alu, OPK_alu,OPK_pl16, OPK_alu, OPK_alu, OPK_rmw, OPK_alu, /* 2 */
-/* 3 */     OPK_br, OPK_alu, OPK_alu, OPK_alu, OPK_alu, OPK_alu, OPK_rmw, OPK_alu,  OPK_st, OPK_alu, OPK_alu, OPK_xfr, OPK_alu, OPK_alu, OPK_rmw, OPK_alu, /* 3 */
+/* 3 */     OPK_br, OPK_alu, OPK_alu, OPK_alu, OPK_alu, OPK_alu, OPK_rmw, OPK_alu, OPK_flg, OPK_alu, OPK_alu, OPK_xfr, OPK_alu, OPK_alu, OPK_rmw, OPK_alu, /* 3 */
 /* 4 */    OPK_ret, OPK_alu, OPK_nop, OPK_alu, OPK_bmv, OPK_alu, OPK_rmw, OPK_alu, OPK_pha, OPK_alu, OPK_alu, OPK_ph8, OPK_jmp, OPK_alu, OPK_rmw, OPK_alu, /* 4 */
-/* 5 */     OPK_br, OPK_alu, OPK_alu, OPK_alu, OPK_bmv, OPK_alu, OPK_rmw, OPK_alu,  OPK_st, OPK_alu, OPK_phy, OPK_xfr, OPK_jmp, OPK_alu, OPK_rmw, OPK_alu, /* 5 */
+/* 5 */     OPK_br, OPK_alu, OPK_alu, OPK_alu, OPK_bmv, OPK_alu, OPK_rmw, OPK_alu, OPK_flg, OPK_alu, OPK_phy, OPK_xfr, OPK_jmp, OPK_alu, OPK_rmw, OPK_alu, /* 5 */
 /* 6 */    OPK_ret, OPK_alu,OPK_ph16, OPK_alu, OPK_sta, OPK_alu, OPK_rmw, OPK_alu, OPK_pla, OPK_alu, OPK_alu, OPK_ret, OPK_jmp, OPK_alu, OPK_rmw, OPK_alu, /* 6 */
-/* 7 */     OPK_br, OPK_alu, OPK_alu, OPK_alu, OPK_sta, OPK_alu, OPK_rmw, OPK_alu,  OPK_st, OPK_alu, OPK_ply, OPK_xfr, OPK_jmp, OPK_alu, OPK_rmw, OPK_alu, /* 7 */
-/* 8 */     OPK_br, OPK_sta,  OPK_br, OPK_sta, OPK_sty, OPK_sta, OPK_sty, OPK_sta,OPK_aluy, OPK_alu, OPK_xfr, OPK_ph8, OPK_sty, OPK_sta, OPK_sty, OPK_sta, /* 8 */
-/* 9 */     OPK_br, OPK_sta, OPK_sta, OPK_sta, OPK_sty, OPK_sta, OPK_sty, OPK_sta, OPK_xfr, OPK_sta, OPK_xfr, OPK_xfr, OPK_sta, OPK_sta, OPK_sta, OPK_sta, /* 9 */
+/* 7 */     OPK_br, OPK_alu, OPK_alu, OPK_alu, OPK_sta, OPK_alu, OPK_rmw, OPK_alu, OPK_flg, OPK_alu, OPK_ply, OPK_xfr, OPK_jmp, OPK_alu, OPK_rmw, OPK_alu, /* 7 */
+/* 8 */     OPK_br, OPK_sta,  OPK_br, OPK_sta, OPK_sty, OPK_sta, OPK_stx, OPK_sta,OPK_aluy, OPK_alu, OPK_xfr, OPK_ph8, OPK_sty, OPK_sta, OPK_stx, OPK_sta, /* 8 */
+/* 9 */     OPK_br, OPK_sta, OPK_sta, OPK_sta, OPK_sty, OPK_sta, OPK_stx, OPK_sta, OPK_xfr, OPK_sta, OPK_xfr, OPK_xfr, OPK_sta, OPK_sta, OPK_sta, OPK_sta, /* 9 */
 /* A */    OPK_ldy, OPK_lda, OPK_ldx, OPK_lda, OPK_ldy, OPK_lda, OPK_ldx, OPK_lda, OPK_xfr, OPK_lda, OPK_xfr, OPK_pl8, OPK_ldy, OPK_lda, OPK_ldx, OPK_lda, /* A */
-/* B */     OPK_br, OPK_lda, OPK_lda, OPK_lda, OPK_ldy, OPK_lda, OPK_ldx, OPK_lda,  OPK_st, OPK_lda, OPK_xfr, OPK_xfr, OPK_ldy, OPK_lda, OPK_ldx, OPK_lda, /* B */
-/* C */   OPK_aluy, OPK_alu,  OPK_st, OPK_alu,OPK_aluy, OPK_alu, OPK_rmw, OPK_alu,OPK_aluy, OPK_alu,OPK_alux, OPK_wai,OPK_aluy, OPK_alu, OPK_rmw, OPK_alu, /* C */
-/* D */     OPK_br, OPK_alu, OPK_alu, OPK_alu,OPK_ph16, OPK_alu, OPK_rmw, OPK_alu,  OPK_st, OPK_alu, OPK_phx, OPK_stp, OPK_jmp, OPK_alu, OPK_rmw, OPK_alu, /* D */
-/* E */   OPK_alux, OPK_alu,  OPK_st, OPK_alu,OPK_alux, OPK_alu, OPK_rmw, OPK_alu,OPK_alux, OPK_alu, OPK_nop, OPK_xba,OPK_alux, OPK_alu, OPK_rmw, OPK_alu, /* E */
-/* F */     OPK_br, OPK_alu, OPK_alu, OPK_alu,OPK_ph16, OPK_alu, OPK_rmw, OPK_alu,  OPK_st, OPK_alu, OPK_plx, OPK_xce, OPK_jsr, OPK_alu, OPK_rmw, OPK_alu  /* F */
+/* B */     OPK_br, OPK_lda, OPK_lda, OPK_lda, OPK_ldy, OPK_lda, OPK_ldx, OPK_lda, OPK_flg, OPK_lda, OPK_xfr, OPK_xfr, OPK_ldy, OPK_lda, OPK_ldx, OPK_lda, /* B */
+/* C */   OPK_aluy, OPK_alu, OPK_flg, OPK_alu,OPK_aluy, OPK_alu, OPK_rmw, OPK_alu,OPK_aluy, OPK_alu,OPK_alux, OPK_wai,OPK_aluy, OPK_alu, OPK_rmw, OPK_alu, /* C */
+/* D */     OPK_br, OPK_alu, OPK_alu, OPK_alu,OPK_ph16, OPK_alu, OPK_rmw, OPK_alu, OPK_flg, OPK_alu, OPK_phx, OPK_stp, OPK_jmp, OPK_alu, OPK_rmw, OPK_alu, /* D */
+/* E */   OPK_alux, OPK_alu, OPK_flg, OPK_alu,OPK_alux, OPK_alu, OPK_rmw, OPK_alu,OPK_alux, OPK_alu, OPK_nop, OPK_spc,OPK_alux, OPK_alu, OPK_rmw, OPK_alu, /* E */
+/* F */     OPK_br, OPK_alu, OPK_alu, OPK_alu,OPK_ph16, OPK_alu, OPK_rmw, OPK_alu, OPK_flg, OPK_alu, OPK_plx, OPK_spc, OPK_jsr, OPK_alu, OPK_rmw, OPK_alu  /* F */
 };

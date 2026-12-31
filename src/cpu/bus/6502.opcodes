@@ -47,10 +47,10 @@ brk imp8 int 7 $00
 bit abso alu 4 $2c
 bit zp   alu 3 $24
 
-clc imp  st 2 $18
-cld imp  st 2 $d8
-cli imp  st 2 $58
-clv imp  st 2 $b8
+clc imp  flg 2 $18
+cld imp  flg 2 $d8
+cli imp  flg 2 $58
+clv imp  flg 2 $b8
 
 cmp abso alu 4 $cd
 cmp absx alu 4 $dd
@@ -163,9 +163,9 @@ sbc indy alu 5 $f1
 sbc zp   alu 3 $e5
 sbc zpx  alu 4 $f5
 
-sec imp  st 2 $38
-sed imp  st 2 $f8
-sei imp  st 2 $78
+sec imp  flg 2 $38
+sed imp  flg 2 $f8
+sei imp  flg 2 $78
 
 sta abso sta 4 $8d
 sta absx sta 5 $9d
@@ -175,9 +175,9 @@ sta indy sta 6 $91
 sta zp   sta 3 $85
 sta zpx  sta 4 $95
 
-stx abso sty 4 $8e
-stx zp   sty 3 $86
-stx zpy  sty 4 $96
+stx abso stx 4 $8e
+stx zp   stx 3 $86
+stx zpy  stx 4 $96
 
 sty abso sty 4 $8c
 sty zp   sty 3 $84

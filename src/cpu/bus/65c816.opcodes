@@ -124,8 +124,8 @@ dbg imp stp 1 $DB
 mvn bmv bmv 7 $54
 mvp bmv bmv 7 $44
 
-rep imm8 st 3 $c2
-sep imm8 st 3 $e2
+rep imm8 flg 3 $c2
+sep imm8 flg 3 $e2
 
 tcd imp xfr 2 $5b
 tcs imp xfr 2 $1b
@@ -136,5 +136,5 @@ tyx imp xfr 2 $bb
 
 wdm imp8 nop 2 $42
 
-xba imp xba 3 $eb
-xce imp xce 2 $fb
+xba imp spc 3 $eb
+xce imp spc 2 $fb
