@@ -246,6 +246,8 @@ static inline void pull(uint8_t *data) {
 #define V_flag (1 << 6)
 #define N_flag (1 << 7)
 
+#define B_flag X_flag
+
 #define P regs.status
 
 #define FLAG_IS_SET(FLAG) (P & (FLAG))
@@ -353,7 +355,11 @@ static void carry_adder16(uint16_t *lhs, uint16_t rhs, uint8_t *status)
 }
 
 void nmi6502() { unimplemented(); }
-void irq6502() { unimplemented(); }
+
+// TODO irq6502() should probably be implemented by the client, returning true if IRQB is pulled
+void irq6502() {
+    IRQB = LOW;
+}
 
 void reset6502(bool c816) {
     assert(c816);
@@ -405,10 +411,50 @@ uint16_t direct_page_add(union VariableWidth offset) {
     return newdp.val16;
 }
 
+enum InterruptType {
+    INT_COP = 0x4,
+    INT_BRK = 0x6,
+    INT_NMI = 0xA,
+    INT_IRQ = 0xE
+};
+
+void interrupt6502(enum InterruptType vector) {
+    if (!regs.e) push(&regs.k);
+    regs.k = 0;
+    push(&regs.pch);
+    push(&regs.pcl);
+    uint8_t status = regs.status;
+    if (regs.e) {
+        status &= ~B_flag;
+        if (vector == INT_BRK) {
+            status |= B_flag;
+            vector = INT_IRQ;
+        }
+    }
+    push(&status);
+    regs.status |= I_flag;
+    regs.status &= ~D_flag;
+    vp6502();
+    vector_pull((regs.e ? 0xFFF0 : 0xFFE0) + (uint16_t)vector);
+}
+
+void hardware_interrupt(enum InterruptType vector) {
+    setup_address(regs.pc, regs.k);
+    set_opcode_read();
+    tick(&blackhole); // first IO cycle appears as valid opcode read
+    io_cycle(); // second IO cycle is invalid
+    interrupt6502(vector);
+}
 
 void step6502() {
     assert(regs.is65c816);
-    // if (has_irq) do_irq();
+
+    if (has_irq) {
+        hardware_interrupt(INT_IRQ);
+        // Not really correct, but current implementation treats IRQ as edge trigger.
+        IRQB = HIGH;
+    }
+
     if (waiting) io_cycle();
     else {
         opcode_addr = regs.pc;
@@ -530,7 +576,9 @@ static void do_branch(bool taken) {
     }
 }
 
-void brk() { unimplemented(); }
+void brk() {
+    interrupt6502(INT_BRK);
+}
 
 void bcc() { do_branch(~regs.status & C_flag); }
 void bcs() { do_branch( regs.status & C_flag); }
@@ -553,7 +601,9 @@ void cld() { regs.status &= ~D_flag; }
 void cli() { regs.status &= ~I_flag; }
 void clv() { regs.status &= ~V_flag; }
 
-void cop() { unimplemented(); }
+void cop() {
+    interrupt6502(INT_COP);
+}
 
 enum INCDEC {
     DEC = -1,
