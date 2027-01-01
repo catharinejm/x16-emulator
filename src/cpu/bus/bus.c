@@ -416,7 +416,7 @@ void bit() {
     bitop(&accum, A_IS_WIDE, BIT_AND, &status);
     regs.status &= ~Z_flag;
     regs.status |= status & Z_flag;
-    if (opcode == 0x89 /* immediate */) {
+    if (opcode != 0x89 /* immediate */) {
         uint8_t nv = (A_IS_WIDE ? databuf.hi8 : databuf.lo8) & 0xc0;
         regs.status &= ~(N_flag | V_flag);
         regs.status |= nv;
@@ -1189,8 +1189,33 @@ void rel16() {
     optable[opcode]();
 }
 
-void sr() { unimplemented(); } // absolute,S
-void sridy() { unimplemented(); } // (indirect,S),Y
+static void sr_address() {
+    set_program_read();
+    addrbuf.val16 = 0;
+    tick(&addrbuf.lo8);
+    io_cycle();
+    addrbuf.val16 += regs.sp;
+}
+
+void sr() { // offset,S
+    sr_address();
+    setup_address(addrbuf.addr, 0);
+    run_standard_op();
+}
+
+void sridy() { // (offset,S),Y
+    sr_address();
+    setup_address(addrbuf.addr, 0);
+    set_data_read();
+    tick(&addrbuf.lo8);
+    address_pins++; // stay in bank 0
+    tick(&addrbuf.hi8);
+    union Address24 addr = { .addr = addrbuf.addr, .bank = regs.db };
+    addr.as_int += regs.y;
+    addr._z = 0;
+    setup_address(addrbuf.addr, addrbuf.bank);
+    run_standard_op();
+}
 
 void zp() { // zero-page
     base_dp_addr();
