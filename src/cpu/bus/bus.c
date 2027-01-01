@@ -38,10 +38,6 @@
         exit(1);                                                        \
     } while (0)
 
-uint16_t address_pins;
-uint8_t bank_pins;
-// uint8_t data_pins;
-
 union __attribute__((transparent_union)) VariableWidth {
     uint16_t val16;
     struct __attribute__((packed)) {
@@ -56,8 +52,8 @@ union __attribute__((transparent_union)) VariableWidthP {
 };
 
 
-union __attribute__((transparent_union)) Address24 {
-    uint32_t as_int;
+union Address24 {
+    uint32_t full : 24;
     struct __attribute__((packed)) {
         union {
             uint16_t addr;
@@ -72,9 +68,13 @@ union __attribute__((transparent_union)) Address24 {
             };
         };
         uint8_t bank;
-        uint8_t _z;
     };
 };
+
+union Address24 address_pins;
+// uint16_t address_pins;
+// uint8_t bank_pins;
+// uint8_t data_pins;
 
 static union Address24 addrbuf;
 static union VariableWidth databuf;
@@ -112,8 +112,8 @@ __attribute__((unused))
 static enum OPKIND *opkinds = opkinds_c816;
 
 static inline void setup_address(uint16_t address, uint8_t bank) {
-    address_pins = address;
-    bank_pins = bank;
+    address_pins.addr = address;
+    address_pins.bank = bank;
 }
 
 static inline void set_read() {
@@ -165,26 +165,27 @@ static void tick(uint8_t *data) {
 
     clockticks6502++;
     if (IS_HIGH(RWB)) {
-        *data = read6502(address_pins, bank_pins);
+        *data = read6502(address_pins.addr, address_pins.bank);
     }
     else {
-        write6502(address_pins, bank_pins, *data);
+        write6502(address_pins.addr, address_pins.bank, *data);
     }
 }
 
 static inline void incr_program_address() {
-    address_pins++;
+    // rollover within bank
+    address_pins.addr++;
     regs.pc++;
 }
 
 static inline void incr_data_address() {
-    address_pins++;
-    if (address_pins == 0) bank_pins++;
+    // increment addr and bank
+    address_pins.full++;
 }
 
 static inline void decr_data_address() {
-    if (address_pins == 0) bank_pins--;
-    address_pins--;
+    // decrement addr and bank
+    address_pins.full--;
 }
 
 static uint8_t blackhole;
@@ -424,7 +425,8 @@ void bit() {
 }
 
 static void compare(union VariableWidth reg, bool is_16bit) {
-    uint8_t status = C_flag;
+    uint8_t status = regs.status & (M_flag | X_flag);
+    status |= C_flag;
     if (A_IS_WIDE)
         carry_adder16(&reg.val16, ~databuf.val16, &status);
     else
@@ -900,6 +902,7 @@ static void tick_abs_address() {
 
 static void tick_immediate(bool is_16bit) {
     set_program_read();
+    databuf.val16 = 0;
     tick(&databuf.lo8);
     if (is_16bit) {
         incr_program_address();
@@ -957,8 +960,7 @@ void abslx() {  // absolute long, X
     incr_program_address();
     tick(&addrbuf.bank);
 
-    addrbuf.as_int += regs.x;
-    addrbuf._z = 0;
+    addrbuf.full += regs.x;
 
     setup_address(addrbuf.addr, addrbuf.bank);
     run_standard_op();
@@ -968,7 +970,7 @@ void abso() { //absolute
     tick_abs_address();
 
     if (is_jmp(opcode, regs.is65c816)) {
-        regs.pc = addrbuf.val16 - 1;
+        regs.pc = addrbuf.addr - 1;
         return;
     }
 
@@ -978,24 +980,27 @@ void abso() { //absolute
         push(&regs.pch);
         push(&regs.pcl);
 
-        regs.pc = addrbuf.val16 - 1;
+        regs.pc = addrbuf.addr - 1;
         return;
     }
 
-    setup_address(addrbuf.val16, regs.db);
+    setup_address(addrbuf.addr, regs.db);
     run_standard_op();
 }
 
 static void abs_index(union VariableWidth index) {
-    union Address24 offset = { .addr = addrbuf.offset + index.lo8 };
-    addrbuf.offset = offset.offset;
-    setup_address(addrbuf.addr, regs.db);
-    if (is_rmw(opcode, regs.is65c816) || is_store(opcode, regs.is65c816) || X_IS_WIDE || offset.page > 0) {
-        io_cycle();
-        addrbuf.hi8 += index.hi8 + offset.page;
-        setup_address(addrbuf.addr, regs.db);
-    }
+    union VariableWidth offset = { .val16 = (uint16_t)addrbuf.lo8 + (uint16_t)index.lo8 };
 
+    // Setup possibly invalid read, if the offset crossed a page (i.e. has a carry)
+    if (is_rmw(opcode, regs.is65c816) || is_store(opcode, regs.is65c816) || X_IS_WIDE || offset.hi8 > 0) {
+        union VariableWidth invalid_addr = { .hi8 = addrbuf.hi8, .lo8 = offset.lo8 };
+        setup_address(invalid_addr.val16, regs.db);
+        io_cycle();
+    }
+    // add the high byte, carrying through to the bank
+    addrbuf.bank = regs.db;
+    addrbuf.full += offset.val16;
+    setup_address(addrbuf.addr, addrbuf.bank);
 }
 
 void absx() { //absolute,X
@@ -1023,7 +1028,7 @@ void acc() { //accumulator
 void aindl() {  // [addr]    uint16_t eahelp, eahelp2
     ind();
     // at end if ind() we're in data read, with address pointing to hi byte of address in bank 0
-    address_pins++;
+    address_pins.addr++;
     tick(&regs.k);
 }
 
@@ -1043,7 +1048,7 @@ void ainx() {  // absolute indexed branch
     setup_address(addrbuf.val16, regs.k);
     set_program_read();
     tick(&regs.pcl);
-    address_pins++; // don't use incr_program_address(), it increments pc
+    address_pins.addr++; // don't use incr_program_address(), it increments pc
     tick(&regs.pch);
     regs.pc--;
 }
@@ -1091,7 +1096,7 @@ void ind() {  //indirect - used for jmp, which assumes the pointer is in bank 0!
     setup_address(addrbuf.val16, 0);
     set_data_read();
     tick(&regs.pcl);
-    address_pins++; // wrap around within bank 0
+    address_pins.addr++; // wrap around within bank 0
     tick(&regs.pch);
 }
 
@@ -1100,7 +1105,7 @@ static void base_dp_addr() {
     addrbuf.val16 = 0;
     tick(&addrbuf.lo8);
     if (regs.dp & 0xFF) io_cycle();
-    addrbuf.val16 += regs.dp;
+    addrbuf.addr += regs.dp;
 }
 
 static void dp_ind_addr() {
@@ -1108,9 +1113,9 @@ static void dp_ind_addr() {
     set_data_read();
     tick(&addrbuf.lo8);
     if (regs.e && (regs.dp & 0xFF) == 0)
-        address_pins = ((uint16_t)regs.dph << 8) | (uint8_t)(address_pins + 1); // stay in dp
+        address_pins.addr = ((uint16_t)regs.dph << 8) | (uint8_t)(address_pins.addr + 1); // stay in dp
     else
-        address_pins++; // stay in bank 0
+        address_pins.addr++; // stay in bank 0
     tick(&addrbuf.hi8);
 }
 
@@ -1125,7 +1130,7 @@ void ind0p() { // (zp) used by PEI, which doesn't do wraparound calculations
     setup_address(addrbuf.addr, 0);
     set_data_read();
     tick(&addrbuf.lo8);
-    address_pins++;
+    address_pins.addr++;
     tick(&addrbuf.hi8);
     optable[opcode]();
 }
@@ -1133,10 +1138,9 @@ void ind0p() { // (zp) used by PEI, which doesn't do wraparound calculations
 static void dp_ind_long(uint16_t offset) {
     base_dp_addr();
     dp_ind_addr();
-    address_pins++;
+    address_pins.addr++;
     tick(&addrbuf.bank);
-    addrbuf.as_int += offset;
-    addrbuf._z = 0;
+    addrbuf.full += offset;
     setup_address(addrbuf.addr, addrbuf.bank);
     run_standard_op();
 }
@@ -1152,7 +1156,7 @@ void indly() { // [dp],Y
 static void dp_add_offset(union VariableWidth offset) {
     io_cycle();
     // wrap at page boundaries in emulation mode if .DP is page aligned
-    if (regs.e && (regs.dp & 0xFF) == 0)
+    if (regs.e && regs.dpl == 0)
         addrbuf.lo8 += offset.lo8;
     else
         addrbuf.addr += offset.val16;
@@ -1178,9 +1182,7 @@ void indy() { // (indirect),Y
 }
 
 void rel() { //relative for branch ops (8-bit immediate value, sign-extended)
-    set_program_read();
-    databuf.val16 = 0;
-    tick(&databuf.lo8);
+    tick_immediate(false);
     optable[opcode]();
 }
 
@@ -1194,7 +1196,7 @@ static void sr_address() {
     addrbuf.val16 = 0;
     tick(&addrbuf.lo8);
     io_cycle();
-    addrbuf.val16 += regs.sp;
+    addrbuf.addr += regs.sp; // stay in bank 0
 }
 
 void sr() { // offset,S
@@ -1208,11 +1210,12 @@ void sridy() { // (offset,S),Y
     setup_address(addrbuf.addr, 0);
     set_data_read();
     tick(&addrbuf.lo8);
-    address_pins++; // stay in bank 0
+    address_pins.addr++; // stay in bank 0
     tick(&addrbuf.hi8);
-    union Address24 addr = { .addr = addrbuf.addr, .bank = regs.db };
-    addr.as_int += regs.y;
-    addr._z = 0;
+
+    // add y index, carrying through to bank
+    addrbuf.bank = regs.db;
+    addrbuf.full += regs.y;
     setup_address(addrbuf.addr, addrbuf.bank);
     run_standard_op();
 }
@@ -1224,6 +1227,7 @@ void zp() { // zero-page
 }
 
 void zprel() { unimplemented(); } // zero-page, relative for branch ops (8-bit immediatel value, sign-extended) - only used for the 65C02's Rockwell extensions
+
 void zpx() { //zero-page,X
     base_dp_addr();
     dp_add_offset(regs.x);
@@ -1241,5 +1245,10 @@ void zpy() { //zero-page,Y
 
 
 int main() {
+    union Address24 addr = {};
+    uint32_t x = 0x12345678;
+    addr.full = x;
+    logln("addr.full = %08X, addr.bank = %02hhX, addr.addr = %04hX, addr.page = %02hhX, addr.offset = %02hhX",
+          addr.full, addr.bank, addr.val16, addr.hi8, addr.lo8);
     return 0;
 }
