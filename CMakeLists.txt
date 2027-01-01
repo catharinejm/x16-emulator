@@ -171,7 +171,8 @@ add_custom_target(gen_cpu_tables DEPENDS ${TABLE_OUTPUT_H})
 
 # --- Sources ---
 set(X16_SOURCES
-    src/cpu/fake6502.c
+    # src/cpu/fake6502.c
+    src/cpu/bus/bus.c
     src/memory.c
     src/disasm.c
     src/video.c

@@ -38,12 +38,17 @@ STATIC void bmv(); // block move
 
 STATIC void ainx();         // absolute indexed branch
 
-uint64_t clockticks6502;
-
 struct regs regs;
 
+//helper variables
+uint64_t instructions = 0; //keep track of total instructions executed
+uint64_t clockticks6502 = 0, clockgoal6502 = 0;
 uint8_t opcode;
-uint8_t waiting;
+uint16_t opcode_addr;
 
-uint8_t read6502(uint16_t, uint8_t) { return 0xFF; }
-void write6502(uint16_t, uint8_t, uint8_t) {  }
+bool warn_rockwell = true;
+
+uint8_t waiting = 0;
+
+// uint8_t read6502(uint16_t, uint8_t) { return 0xFF; }
+// void write6502(uint16_t, uint8_t, uint8_t) {  }

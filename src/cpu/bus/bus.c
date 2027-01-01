@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-#include "registers.h"
+#include "cpu/registers.h"
 #include "dummies.h"
 #include "opcodes.h"
 // #include "addrmodes.h"
@@ -38,6 +38,7 @@
         exit(1);                                                        \
     } while (0)
 
+// TODO handle endianness
 union __attribute__((transparent_union)) VariableWidth {
     uint16_t val16;
     struct __attribute__((packed)) {
@@ -51,7 +52,7 @@ union __attribute__((transparent_union)) VariableWidthP {
     union VariableWidth *ptr;
 };
 
-
+// TODO handle endianness
 union Address24 {
     uint32_t full : 24;
     struct __attribute__((packed)) {
@@ -91,6 +92,7 @@ pin_t RWB = HIGH;
 pin_t VDA = LOW;
 pin_t VPA = LOW;
 pin_t IRQB = HIGH;
+pin_t VPB = HIGH;
 // bool has_nmi; // true if NMI low edge detected
 // pin_t NMIB; // current level, used for edge detection
 
@@ -148,12 +150,6 @@ static inline void set_data_write() {
     VDA = HIGH;
 }
 
-static inline void set_program_write() {
-    set_write();
-    VPA = HIGH;
-    VDA = LOW;
-}
-
 static inline void set_opcode_read() {
     set_read();
     VPA = HIGH;
@@ -186,6 +182,16 @@ static inline void incr_data_address() {
 static inline void decr_data_address() {
     // decrement addr and bank
     address_pins.full--;
+}
+
+static inline void vector_pull(uint16_t vector) {
+    set_data_read();
+    VPB = LOW;
+    setup_address(vector, 0);
+    tick(&regs.pcl);
+    address_pins.addr++;
+    tick(&regs.pch);
+    VPB = HIGH;
 }
 
 static uint8_t blackhole;
@@ -346,15 +352,70 @@ static void carry_adder16(uint16_t *lhs, uint16_t rhs, uint8_t *status)
     *lhs = (uint16_t)sum;
 }
 
-void step_cpu() {
+void nmi6502() { unimplemented(); }
+void irq6502() { unimplemented(); }
+
+void reset6502(bool c816) {
+    assert(c816);
+    vector_pull(0xFFFC);
+    regs.c = 0;
+    regs.x = 0;
+    regs.y = 0;
+    regs.dp = 0;
+    regs.sp = 0x1FD;
+    regs.e = 1;
+    regs.k = 0;
+    regs.db = 0;
+    if (c816) {
+        regs.status |= FLAG_INDEX_WIDTH | FLAG_MEMORY_WIDTH;
+        regs.is65c816 = true;
+        // ticktable = ticktable_c816;
+        optable = optable_c816;
+        addrtable = addrtable_c816;
+    } else {
+        // TODO: I think FLAG_BREAK should also be set. php always has xx11xxxx on 65C02
+        // regs.status |= FLAG_CONSTANT;
+        // regs.is65c816 = false;
+        // ticktable = ticktable_c02;
+        // optable = optable_c02;
+        // addrtable = addrtable_c02;
+    }
+    regs.status |= I_flag;
+    regs.status &= ~D_flag;
+    regs.irq_bit_delay = false;
+    waiting = 0;
+}
+
+void increment_wrap_at_page_boundary(union VariableWidthP value) {
+    if (regs.e) value.ptr->lo8++;
+    else value.ptr->val16++;
+}
+
+void decrement_wrap_at_page_boundary(union VariableWidthP value) {
+    if (regs.e) value.ptr->lo8--;
+    else value.ptr->val16--;
+}
+
+uint16_t direct_page_add(union VariableWidth offset) {
+    union VariableWidth newdp = { .val16 = regs.dp };
+    if (regs.e && regs.dpl == 0)
+        newdp.lo8 += offset.lo8;
+    else
+        newdp.val16 += offset.val16;
+    return newdp.val16;
+}
+
+
+void step6502() {
     assert(regs.is65c816);
     // if (has_irq) do_irq();
     if (waiting) io_cycle();
     else {
+        opcode_addr = regs.pc;
         setup_address(regs.pc, regs.k);
         set_opcode_read();
         tick(&opcode);
-        incr_program_address();
+        // incr_program_address();
 
         addrtable[opcode]();
 
@@ -894,6 +955,7 @@ static void tick_data_hi_lo() {
 }
 
 static void tick_abs_address() {
+    incr_program_address();
     set_program_read();
     tick(&addrbuf.lo8);
     incr_program_address();
@@ -901,6 +963,7 @@ static void tick_abs_address() {
 }
 
 static void tick_immediate(bool is_16bit) {
+    incr_program_address();
     set_program_read();
     databuf.val16 = 0;
     tick(&databuf.lo8);
@@ -1033,6 +1096,7 @@ void aindl() {  // [addr]    uint16_t eahelp, eahelp2
 }
 
 void ainx() {  // absolute indexed branch
+    incr_program_address();
     set_program_read();
     tick(&addrbuf.lo8);
     if (is_jsr(opcode, regs.is65c816)) {
@@ -1085,6 +1149,7 @@ void imp() { //implied
 }
 
 void imp8() {  // brk / cop / wdm & some 65C02 NOPs
+    incr_program_address();
     set_program_read();
     tick(&blackhole);
     optable[opcode]();
@@ -1101,6 +1166,7 @@ void ind() {  //indirect - used for jmp, which assumes the pointer is in bank 0!
 }
 
 static void base_dp_addr() {
+    incr_program_address();
     set_program_read();
     addrbuf.val16 = 0;
     tick(&addrbuf.lo8);
@@ -1112,8 +1178,8 @@ static void dp_ind_addr() {
     setup_address(addrbuf.addr, 0);
     set_data_read();
     tick(&addrbuf.lo8);
-    if (regs.e && (regs.dp & 0xFF) == 0)
-        address_pins.addr = ((uint16_t)regs.dph << 8) | (uint8_t)(address_pins.addr + 1); // stay in dp
+    if (regs.e && regs.dpl == 0)
+        address_pins.lo8++; // stay in dp
     else
         address_pins.addr++; // stay in bank 0
     tick(&addrbuf.hi8);
@@ -1192,6 +1258,7 @@ void rel16() {
 }
 
 static void sr_address() {
+    incr_program_address();
     set_program_read();
     addrbuf.val16 = 0;
     tick(&addrbuf.lo8);
@@ -1240,15 +1307,4 @@ void zpy() { //zero-page,Y
     dp_add_offset(regs.y);
     setup_address(addrbuf.addr, 0);
     run_standard_op();
-}
-
-
-
-int main() {
-    union Address24 addr = {};
-    uint32_t x = 0x12345678;
-    addr.full = x;
-    logln("addr.full = %08X, addr.bank = %02hhX, addr.addr = %04hX, addr.page = %02hhX, addr.offset = %02hhX",
-          addr.full, addr.bank, addr.val16, addr.hi8, addr.lo8);
-    return 0;
 }
